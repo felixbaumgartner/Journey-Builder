@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Journey Studio features</title>
+<meta name="claude:search" content="A product guide to Journey Studio, a customer journey builder for online travel agencies. It walks through every capability — triggers, channels, timing, branching, AI, data actions, testing, governance and analytics — each with a travel example and a small illustration of the step as it appears on the canvas. Similar to a feature tour or product brochure for marketing automation software.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1020);--ink:light-dark(#0f172a,#e8edf6);--ink2:light-dark(#334155,#c3ccdb);--muted:light-dark(#5b6476,#93a0b5);--line:light-dark(#e3e8f0,#232c40);--soft:light-dark(#f4f6fb,#121a2c);--card:light-dark(#ffffff,#141c2e);--blue:#2f5bff;--deep:light-dark(#1638c7,#0f1f63);--acc:#ff7a1a;--green:#0e9f6e;--amber:#d97706;--pink:#d6336c;--violet:#7048e8;--teal:#0c8599;--slate:#64748b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--blue)}
+h1,h2,h3{margin:0;line-height:1.08;letter-spacing:-.02em}
+h1{font-size:clamp(34px,5vw,52px);font-weight:800}
+h2{font-size:clamp(28px,3.4vw,40px);font-weight:800}
+h3{font-size:18px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
+p{margin:0}
+.band{padding-block:clamp(36px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+.hero{background:var(--deep);color:#fff;padding-top:28px}
+.top{display:flex;align-items:center;gap:10px;font-weight:750;font-size:16px;margin-bottom:clamp(24px,4vw,48px)}
+.logo{width:32px;height:32px;border-radius:9px;background:#fff;color:var(--blue);display:grid;place-items:center}
+.hero-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero p.lead{font-size:18px;opacity:.92;margin-top:18px;max-width:56ch}
+.facts{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:26px}
+.facts div b{display:block;font-size:30px;font-weight:800;line-height:1.1}
+.facts div span{font-size:14px;opacity:.85}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;font-weight:700;text-decoration:none;font-size:15px}
+.btn.w{background:#fff;color:#1638c7}
+.btn.o{border:1.5px solid rgba(255,255,255,.5);color:#fff}
+.btn:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.art{background:#f5f7fb;border-radius:18px;padding:10px;box-shadow:0 30px 60px rgba(0,0,0,.28)}
+.art svg{width:100%;height:auto;display:block}
+.nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.scroll{overflow-x:auto;display:flex;gap:4px;padding:10px max(5vw,16px);scrollbar-width:none}
+.scroll a{flex:none;text-decoration:none;color:var(--ink2);font-weight:600;font-size:14px;padding:8px 12px;border-radius:99px;min-height:40px;display:inline-flex;align-items:center}
+.scroll a:hover{background:var(--soft);color:var(--ink)}
+@media(min-width:900px){.nav{position:sticky}}
+@media(max-width:899px){.nav{position:static}}
+.sec-h{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 40px;align-items:end;margin-bottom:30px}
+.sec-h p{color:var(--muted);font-size:17px;max-width:60ch}
+.tag{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px;margin-bottom:12px}
+.tag i{width:12px;height:12px;border-radius:4px;display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.card>p{color:var(--ink2);font-size:15px}
+.ex{font-size:14px;color:var(--ink2);background:var(--soft);border-radius:10px;padding:10px 12px}
+.ex b{color:var(--ink)}
+.alt{background:var(--soft)}
+.alt .card{background:var(--card)}
+/* mini node, mirrors the canvas */
+.node{border:1.5px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 1px 2px rgba(15,23,42,.06),0 4px 14px rgba(15,23,42,.06);overflow:hidden;font-size:13px;margin-top:auto}
+.nh{display:flex;gap:10px;align-items:center;padding:10px 12px 6px}
+.ni{width:30px;height:30px;border-radius:9px;flex:none;display:grid;place-items:center;font-weight:800;font-size:14px}
+.nk{font-size:12px;font-weight:700;line-height:1.2}
+.nt{font-weight:650;font-size:14px;line-height:1.3;color:var(--ink)}
+.nb{padding:0 12px 10px;color:var(--ink2);display:grid;gap:2px}
+.nb div+div{color:var(--muted)}
+.outs{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 10px}
+.outs span{font-size:12px;font-weight:650;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--ink2)}
+.outs .y{background:light-dark(#e3f7ef,#12342a);color:var(--green)}.outs .n{background:light-dark(#fde8ea,#3d1a20);color:#e02d3c}
+/* message mocks */
+.msg{margin-top:auto;border-radius:14px;padding:12px;font-size:14px}
+.m-push{background:linear-gradient(160deg,#3b4d8f,#c26a8d 60%,#f2a65a);color:#111}
+.m-push div{background:rgba(255,255,255,.85);border-radius:14px;padding:10px 12px}
+.m-sms{background:light-dark(#f4f6fb,#0f1626)}.m-sms div{background:light-dark(#e9e9eb,#2a3040);border-radius:16px;padding:9px 12px;max-width:90%;color:var(--ink)}
+.m-wa{background:#efe7dd}.m-wa div{background:#fff;border-radius:10px;padding:8px 10px;color:#111}.m-wa em{display:block;font-style:normal;text-align:center;background:#fff;color:#0a84ff;border-radius:10px;padding:7px;margin-top:6px;font-weight:600}
+.m-email{background:light-dark(#fff,#0f1626);border:1px solid var(--line);padding:0;overflow:hidden}
+.m-email .eh{background:#1638c7;color:#fff;padding:14px;font-weight:800;font-size:16px}
+.m-email .eb{padding:10px 14px;color:var(--ink2)}
+.m-email .eh2{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 14px 12px}
+.m-email .eh2 span{height:44px;border-radius:8px}
+.m-site{border:1px solid var(--line);padding:0;overflow:hidden}.m-site .bar{background:light-dark(#e5e7eb,#1d2534);padding:6px 10px;font-size:12px;color:var(--muted)}.m-site .hh{background:#0b2a8f;color:#fff;padding:14px;font-weight:700}
+.code{font:13px/1.55 ui-monospace,"SF Mono",Menlo,Consolas,monospace;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);margin-top:auto}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.pills span{font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--soft);border:1px solid var(--line);color:var(--ink2)}
+/* flow steps */
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.fs{border-radius:16px;padding:20px;color:#fff;display:grid;gap:8px;align-content:start}
+.fs b{font-size:20px}
+.fs p{opacity:.92;font-size:15px}
+/* walkthrough */
+.walk{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}
+.tl{display:grid;gap:0}
+.tli{display:grid;grid-template-columns:34px 1fr;gap:12px;padding-bottom:18px;position:relative}
+.tli:before{content:"";position:absolute;left:16px;top:34px;bottom:0;width:2px;background:var(--line)}
+.tli:last-child:before{display:none}
+.tli i{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:13px;color:#fff}
+.tli small{display:block;font-weight:700;color:var(--muted);font-size:13px}
+.tli b{display:block}
+.tli span{color:var(--ink2);font-size:15px}
+.steps{display:grid;gap:10px}
+.step{display:grid;grid-template-columns:110px 1fr;gap:14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);align-items:start}
+.step b{font-size:14px}
+.step span{font-size:15px;color:var(--ink2)}
+/* analytics strip */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:6px 0 24px}
+.kpi{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:16px}
+.kpi span{font-size:14px;color:var(--muted);font-weight:600}
+.kpi b{display:block;font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.kpi b.a{color:var(--acc)}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:110px 1fr 70px;gap:10px;align-items:center;font-size:14px}
+.bar div{height:24px;background:var(--soft);border-radius:6px;overflow:hidden}
+.bar div i{display:block;height:100%;background:var(--blue);border-radius:6px}
+.bar b{text-align:right;font-variant-numeric:tabular-nums}
+.tpl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:12px}
+.tp{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--card);display:grid;gap:6px}
+.tp small{font-weight:700;color:var(--blue);font-size:13px}
+.tp span{font-size:14px;color:var(--ink2)}
+.end{background:var(--deep);color:#fff}
+.end p{opacity:.92;font-size:17px;max-width:62ch;margin-top:12px}
+.note{font-size:13px;color:var(--muted);margin-top:18px}
+.end .note{color:#fff;opacity:.75}
+@media(max-width:980px){.hero-g,.walk,.sec-h{grid-template-columns:1fr}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.flow{grid-template-columns:1fr}.step{grid-template-columns:1fr;gap:2px}.bar{grid-template-columns:90px 1fr 56px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="band hero">
+  <div class="in">
+    <div class="top"><span class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><path d="M6.5 10v4a3 3 0 0 0 3 3H14"/></svg></span>Journey Studio</div>
+    <div class="hero-g">
+      <div>
+        <h1>Every traveler moment, orchestrated on one canvas</h1>
+        <p class="lead">Journey Studio is the journey builder made for online travel. Marketers design real-time, multi-channel journeys — from the first search to the review after checkout — then test them on real traveler profiles, launch with approvals, and see the revenue every step drives. This guide covers each capability with a travel example.</p>
+        <div class="facts" aria-label="At a glance">
+          <div><b>38</b><span>step types</span></div>
+          <div><b>10</b><span>channels incl. paid media</span></div>
+          <div><b>12</b><span>travel templates</span></div>
+          <div><b>9</b><span>languages built in</span></div>
+        </div>
+        <div class="cta"><a class="btn w" href="https://claude.ai/artifact/QMqKfqJpKxtcLuCQKnAqZQ">Open the builder</a><a class="btn o" href="#example">See a worked example</a></div>
+      </div>
+      <div class="art" role="img" aria-label="Canvas showing an abandoned-checkout journey: trigger, one-hour delay, a push-or-email split, a wait for booking, then a recovered-booking goal or similar-stay recommendations">
+        <svg viewBox="0 0 600 560" xmlns="http://www.w3.org/2000/svg" font-family="Inter, system-ui, sans-serif">
+          <defs><pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#cfd6e4"/></pattern>
+          <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#94a3b8"/></marker></defs>
+          <rect width="600" height="560" rx="12" fill="url(#dots)"/>
+          <g fill="none" stroke="#94a3b8" stroke-width="2.2" marker-end="url(#ar)">
+            <path d="M300 80V108"/><path d="M300 170V198"/>
+            <path d="M260 260v14q0 12-12 12H157q-12 0-12 12v12"/><path d="M340 260v14q0 12 12 12h91q12 0 12 12v12"/>
+            <path d="M145 372v16q0 12 12 12h131q12 0 12 12v6"/><path d="M455 372v16q0 12-12 12H312"/>
+            <path d="M262 480v6q0 12-12 12H157q-12 0-12 12v6"/><path d="M338 480v6q0 12 12 12h93q12 0 12 12v6"/>
+          </g>
+          <g font-size="15">
+            <g transform="translate(195,18)"><rect width="210" height="62" rx="13" fill="#fff" stroke="#e2e7f0" stroke-width="1.5"/><rect x="12" y="15" width="32" height="32" rx="9" fill="#e3f7ef"/><path d="M31 21l-8 12h6l-2 8 8-12h-6z" fill="#0e9f6e"/><text x="54" y="29" font-size="11.5" font-weight="700" fill="#0e9f6e">Event trigger</text><text x="54" y="47" font-weight="650" fill="#0f172a">Checkout abandoned</text></g>
+            <g transform="translate(195,108)"><rect width="210" height="62" rx="13" fill="#fff" stroke="#e2e7f0" stroke-width="1.5"/><rect x="12" y="15" width="32" height="32" rx="9" fill="#fdf0dc"/><circle cx="28" cy="31" r="8" fill="none" stroke="#d97706" stroke-width="2.2"/><path d="M28 26v5l3 2" stroke="#d97706" stroke-width="2.2" fill="none"/><text x="54" y="29" font-size="11.5" font-weight="700" fill="#d97706">Delay</text><text x="54" y="47" font-weight="650" fill="#0f172a">Wait 1 hour</text></g>
+            <g transform="translate(195,198)"><rect width="210" height="62" rx="13" fill="#fff" stroke="#d6336c" stroke-width="2"/><rect x="12" y="15" width="32" height="32" rx="9" fill="#fde7f0"/><path d="M22 22v20M22 30c10 0 12-8 12-8" stroke="#d6336c" stroke-width="2.2" fill="none"/><text x="54" y="29" font-size="11.5" font-weight="700" fill="#d6336c">If / else</text><text x="54" y="47" font-weight="650" fill="#0f172a">Reachable by push?</text></g>
+            <text x="225" y="284" font-size="12" font-weight="700" fill="#0e9f6e">Yes</text><text x="356" y="284" font-size="12" font-weight="700" fill="#e02d3c">No</text>
+            <g transform="translate(40,310)"><rect width="210" height="62" rx="13" fill="#fff" stroke="#e2e7f0" stroke-width="1.5"/><rect x="12" y="15" width="32" height="32" rx="9" fill="#eaf0ff"/><path d="M22 36h12l-2-3v-5a4 4 0 0 0-8 0v5z M26 39h4" stroke="#2f5bff" stroke-width="2" fill="none"/><text x="54" y="29" font-size="11.5" font-weight="700" fill="#2f5bff">Mobile push</text><text x="54" y="47" font-weight="650" fill="#0f172a">Finish your booking</text></g>
+            <g transform="translate(350,310)"><rect width="210" height="62" rx="13" fill="#fff" stroke="#e2e7f0" stroke-width="1.5"/><rect x="12" y="15" width="32" height="32" rx="9" fill="#eaf0ff"/><rect x="20" y="24" width="16" height="12" rx="2" stroke="#2f5bff" stroke-width="2" fill="none"/><path d="M20 25l8 6 8-6" stroke="#2f5bff" stroke-width="2" fill="none"/><text x="54" y="29" font-size="11.5" font-weight="700" fill="#2f5bff">Email</text><text x="54" y="47" font-weight="650" fill="#0f172a">Your room is waiting</text></g>
+            <g transform="translate(195,418)"><rect width="210" height="62" rx="13" fill="#fff" stroke="#e2e7f0" stroke-width="1.5"/><rect x="12" y="15" width="32" height="32" rx="9" fill="#fdf0dc"/><path d="M22 22h12M22 40h12M23 22c0 6 10 6 10 9s-10 3-10 9" stroke="#d97706" stroke-width="2" fill="none"/><text x="54" y="29" font-size="11.5" font-weight="700" fill="#d97706">Wait for event</text><text x="54" y="47" font-weight="650" fill="#0f172a">Booked within 24h?</text></g>
+            <g transform="translate(35,516)"><rect width="220" height="40" rx="12" fill="#fff" stroke="#0e9f6e" stroke-width="1.5"/><text x="16" y="26" font-weight="650" fill="#0f172a">Goal · Recovered booking</text></g>
+            <g transform="translate(345,516)"><rect width="220" height="40" rx="12" fill="#fff" stroke="#7048e8" stroke-width="1.5"/><text x="16" y="26" font-weight="650" fill="#0f172a">AI · Similar stays</text></g>
+          </g>
+          <g transform="translate(416,112)"><rect width="176" height="58" rx="12" fill="#0f172a"/><circle cx="24" cy="29" r="13" fill="#2f5bff"/><text x="24" y="33.5" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">MC</text><text x="44" y="25" font-size="12" font-weight="700" fill="#fff">Test: Maya Chen</text><text x="44" y="42" font-size="12" fill="#cbd5e1">Day 0 · push delivered</text></g>
+          <g transform="translate(16,200)"><rect width="150" height="36" rx="18" fill="#fff" stroke="#e2e7f0"/><text x="16" y="23" font-size="12.5" font-weight="700" fill="#0f172a">~30.9k / 30 days</text></g>
+        </svg>
+      </div>
+    </div>
+  </div>
+</header>
+
+<nav class="nav" aria-label="Sections"><div class="scroll" id="toc"></div></nav>
+
+<main>
+  <section class="band" id="how">
+    <div class="in">
+      <div class="sec-h"><h2>Build, test, launch, measure — in one place</h2><p>Every journey moves through the same four modes. The canvas stays the centre of the work, so what you design is exactly what you test and what you measure.</p></div>
+      <div class="flow" id="flow"></div>
+    </div>
+  </section>
+  <div id="sections"></div>
+
+  <section class="band alt" id="example">
+    <div class="in">
+      <div class="sec-h"><h2>Worked example: abandoned checkout recovery</h2><p>The template most travel teams launch first. Here is how each step is configured, and what one traveler actually experiences when you run it in Test mode.</p></div>
+      <div class="walk">
+        <div class="steps" id="walk"></div>
+        <div class="card"><h3>What Maya Chen experiences</h3><p>Test profile: couple traveler from London, loyalty Level 2, push enabled, lifetime value €3,480. She abandoned a Lisbon checkout at the payment step.</p><div class="tl" id="maya"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="analytics">
+    <div class="in">
+      <div class="sec-h"><h2>See the revenue every step drives</h2><p>Switch to Performance mode and the canvas becomes the report: each step shows its metrics, connections thicken with traffic, and the side panel shows lift against your control group.</p></div>
+      <div class="kpis" id="kpis"></div>
+      <div class="grid" id="agrid"></div>
+      <p class="note">Figures in this guide are illustrative sample data from the demo workspace.</p>
+    </div>
+  </section>
+
+  <section class="band alt" id="templates">
+    <div class="in">
+      <div class="sec-h"><h2>Twelve travel templates to start from</h2><p>Each template is a complete, editable journey with sensible goals, exit rules and sample copy — or describe the journey in a sentence and the AI drafts it from the closest template.</p></div>
+      <div class="tpl" id="tpl"></div>
+    </div>
+  </section>
+
+  <section class="band end">
+    <div class="in">
+      <h2>Ready to build your first journey?</h2>
+      <p>Open the builder: it starts on a live abandoned-checkout journey. Try Test mode with Maya, switch to Performance, or pick a template and make it yours. Everything you change is saved in your browser.</p>
+      <div class="cta"><a class="btn w" href="https://claude.ai/artifact/QMqKfqJpKxtcLuCQKnAqZQ">Open Journey Studio</a></div>
+      <p class="note">All traveler names, metrics and results shown are sample data for demonstration.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+const C={entry:'#0e9f6e',message:'#2f5bff',flow:'#d97706',split:'#d6336c',ai:'#7048e8',data:'#0c8599',end:'#64748b'};
+const node=(cat,kind,title,lines=[],outs=[])=>`<div class="node" style="border-color:color-mix(in srgb,${C[cat]} 35%,var(--line))"><div class="nh"><span class="ni" style="background:color-mix(in srgb,${C[cat]} 14%,var(--card));color:${C[cat]}">${kind[0]}</span><div><div class="nk" style="color:${C[cat]}">${kind}</div><div class="nt">${title}</div></div></div><div class="nb">${lines.map(l=>`<div>${l}</div>`).join('')}</div>${outs.length?`<div class="outs">${outs.map(o=>`<span class="${o[1]||''}">${o[0]}</span>`).join('')}</div>`:''}</div>`;
+const pills=a=>`<div class="pills">${a.map(x=>`<span>${x}</span>`).join('')}</div>`;
+const code=t=>`<div class="code">${t}</div>`;
+
+document.getElementById('flow').innerHTML=[
+ ['#2f5bff','Build','Drag 38 step types onto a zoomable canvas, connect paths, and configure each step in a side panel. Every open path shows a + to continue it.'],
+ ['#0e9f6e','Test','Run any of five traveler profiles through the journey and watch the path light up, with timings, consent checks and quiet-hour shifts.'],
+ ['#d97706','Launch','Pass automatic checks, get approval, then publish now or schedule. Editing a live journey creates a draft — the live version keeps running.'],
+ ['#d6336c','Measure','Per-step metrics on the canvas, traffic-weighted paths, lift against a control group, test results and revenue by channel.'],
+].map(([c,t,d])=>`<div class="fs" style="background:${c}"><b>${t}</b><p>${d}</p></div>`).join('');
+
+const S=[
+ {id:'triggers',cat:'entry',name:'Entry triggers',h:'Start journeys at the exact moment intent appears',p:'Six ways to enter travelers — in real time, on a schedule, relative to trip dates, on segment changes, on arrival somewhere, or from your own systems. Combine several entry points in one journey.',items:[
+  ['Event trigger','Enter the moment a traveler does something, filtered on event properties, an audience segment and extra conditions, with an optional entry delay.','Checkout abandoned, where the step is Payment and total price is over €300, entering 30 minutes after the event.',node('entry','Event trigger','Checkout abandoned',['When “Checkout abandoned”','1 property filter · All reachable travelers'])],
+  ['Audience entry','Enter a whole segment once at launch, daily, weekly on chosen days, or continuously as people qualify. Exclude segments and refine with rules.','Every Tuesday at 10:00 traveler time, enter “Lapsed 12+ months” except the global suppression list.',node('entry','Audience entry','Lapsed travelers (weekly)',['Lapsed 12+ months','Weekly Tue 10:00'])],
+  ['Date-based entry','Enter a set number of days before or after any date attribute, at a local time, optionally every year.','7 days before next check-in at 10:00 — or every year on the traveler’s birthday.',node('entry','Date-based entry','7 days before check-in',['7 days before next check-in date','At 10:00 traveler time'])],
+  ['Segment change','Enter when someone joins or leaves a segment.','When a traveler enters “Loyalty Level 2+”, start the tier-upgrade celebration.',node('entry','Segment change','Joined Level 2+',['When traveler enters “Loyalty Level 2+”'])],
+  ['Location arrival','Enter when the app detects arrival at an airport, city centre, station or property, with radius and dwell time.','Lands at the destination airport of an upcoming trip (2 km, 10-minute dwell) → offer an airport taxi.',node('entry','Location arrival','Lands at destination airport',['Arrives at airport','Destination of upcoming trip · 2 km'])],
+  ['API trigger','Enter from your backend with a REST call; the payload is available to later steps as {{api.*}}.','The payments service posts a failed pay-later charge with booking ID and reason.',code('POST /v2/journeys/{id}/trigger\n{"user_id":"u_123","booking_id":"BK-1","reason":"card_declined"}')],
+ ]},
+ {id:'channels',cat:'message',name:'Channels',h:'Ten channels, one journey, consistent rules',p:'Every message step shares the same delivery controls — consent group, marketing or transactional, languages, smart send time, quiet hours, frequency caps, an “unreachable” fallback path, UTM tracking and per-message A/B tests.',items:[
+  ['Email','A block editor with hero, text, image, button, divider, booking summary, recommended hotels and footer blocks. Subject and preheader counters, desktop and mobile preview.','A recovery email whose hotel block fills with three stays similar to the one the traveler left.',`<div class="msg m-email"><div class="eh">Your room is waiting, Maya</div><div class="eb">Rooms at Casa Azul Boutique Hotel in Lisbon are selling fast for your dates.</div><div class="eh2"><span style="background:#f6d365"></span><span style="background:#84fab0"></span><span style="background:#a18cd1"></span></div></div>`],
+  ['Mobile push','iOS and Android push with rich image, deep link and up to three action buttons.','“Your Lisbon stay is almost booked” with View / Later buttons deep-linking into the saved checkout.',`<div class="msg m-push"><div><b>Your Lisbon stay is almost booked</b><br>Your dates are still available — for now.</div></div>`],
+  ['SMS','Text messages with link shortening and tracking, segment counter, sender ID and opt-out checks.','A transactional “update your card” message when a pay-later charge fails.',`<div class="msg m-sms"><div>Hi Jonas, your payment for Canal View Business Hotel did not go through. Update your card: trv.li/x8Kp2</div></div>`],
+  ['WhatsApp','Approved WhatsApp Business templates with image or text header, body variables and quick-reply or link buttons.','A price-drop alert with “See the new price” and “Talk to support” buttons.',`<div class="msg m-wa"><div>Good news — Palm Grove Family Villa is now 18% cheaper for your dates.</div><em>See the new price</em></div>`],
+  ['In-app message','Modal, banner or full-screen messages shown on next app open, on search results or on a property page, with an expiry.','After landing, a full-screen “Things to do in Lisbon today” card with tours bookable in two taps.',node('message','In-app message','Things to do today',['“Your next trip starts here”','Modal · shows on next app open'])],
+  ['Web push','Browser notifications for web travelers who opted in.','“New deals in Barcelona” for someone who searched Barcelona yesterday on desktop.',node('message','Web push','Deals in your searched city',['“New deals in [last_search_destination]”'])],
+  ['Website personalization','Swap the homepage hero, a search-results banner, a property-page panel or checkout reassurance for travelers in the journey.','Lapsed travelers see a “Welcome back — 15% off” hero on their next visit.',`<div class="msg m-site"><div class="bar">www.example-ota.com · Homepage hero</div><div class="hh">Welcome back — 15% off your next stay</div></div>`],
+  ['App inbox card','A persistent card in the in-app inbox, optionally pinned, with an expiry date.','A birthday credit that stays in the inbox for 60 days.',node('message','App inbox card','Your birthday gift',['“€20 travel credit, valid 60 days”','Pinned · expires in 60 days'])],
+  ['Chat apps & RCS','LINE, KakaoTalk, WeChat, Viber, Telegram and RCS business templates for markets where chat apps beat email.','A check-in reminder on LINE for travelers in Japan and Thailand; KakaoTalk for Korea.',`<div class="msg m-wa" style="background:#8cabd9"><div>Your Kyoto stay starts Friday. Check-in from 15:00 — tap to see directions.</div><em>Manage booking</em></div>`],
+  ['Ad audience sync','Add or remove travelers from Google Customer Match, Meta, TikTok, Microsoft and Snapchat audiences, hashed, with automatic removal after N days.','Retarget checkout abandoners on Google and Meta for 14 days, then drop them automatically.',node('message','Ad audience sync','Retarget on Google & Meta',['Add to “Journey — retarget abandoners”','Google Ads, Meta · remove after 14 days'])],
+ ]},
+ {id:'timing',cat:'flow',name:'Timing & flow',h:'Send at the right moment, not just the next one',p:'Delays understand trip dates and local time; waits listen for behaviour; rate limits protect your teams and partners.',items:[
+  ['Delay','Wait for a duration, until a number of days before or after a date attribute, or until a time of day on chosen weekdays. Intelligent timing can extend a wait to the traveler’s best hour.','2 days before check-in at 09:00 local time — then send the weather-aware packing push.',node('flow','Delay','2 days before check-in',['Until 2 days before next check-in date','At 09:00 traveler time'])],
+  ['Wait for event','Hold travelers until they do something, with a timeout. Two exits: event happened, or timed out.','After the first reminder, wait up to 24 hours for “Booking confirmed”. Bookers leave; the rest get the next nudge.',node('flow','Wait for event','Booked within 24h?',['Wait for “Booking confirmed”','Up to 24 hours'],[['Event happened','y'],['Timed out','n']])],
+  ['Rate limit','Cap how many travelers pass per hour; queue or exit the overflow.','Alert the VIP desk about at most 200 high-value abandoners per hour.',node('flow','Rate limit','Protect the VIP desk',['Max 200 travelers / hour','Overflow is queued'])],
+  ['Jump to step','Send travelers back to an earlier step for loops, with a maximum loop count. Drawn as a dashed amber arrow.','Repeat the payment reminder up to three times before escalating to SMS.',node('flow','Jump to step','Repeat reminder',['Jumps to “Email: payment due soon”','Max 3 loops per traveler'])],
+ ]},
+ {id:'branching',cat:'split',name:'Branching & testing',h:'Decide with any data, and prove what works',p:'A visual rule builder covers profile attributes, behaviour with time windows and property filters, segment membership, predictions and earlier-message engagement, with nested AND/OR groups and a plain-English summary.',items:[
+  ['If / else','Yes and No paths from any combination of rules.','Push enabled AND app installed → push; otherwise → email.',node('split','If / else','Reachable by push?',['Push enabled is true AND App installed is true'],[['Yes','y'],['No','n']])],
+  ['Multi-way split','Up to eight priority-ordered paths plus an optional “everyone else”. Travelers take the first path they match.','Business travelers get airport taxi and late checkout; families get attractions; everyone else gets a push.',node('split','Multi-way split','Split by travel persona',['3 paths + everyone else','First matching path wins'],[['Business'],['Family'],['Everyone else']])],
+  ['Random split','Split traffic by percentage between paths, mark any path as a no-message control, keep assignment sticky on re-entry.','45% / 45% / 10% control to measure the true incremental bookings of a win-back offer.',node('split','Random split','Incrementality test',['Variant A 45% / Variant B 45% / Control 10%'],[['A · 45%'],['B · 45%'],['Control · 10%']])],
+  ['Experiment','Test whole paths and automatically route new travelers to the winner at 90/95/99% confidence after a minimum runtime — or use a multi-armed bandit.','Push-first vs email-first recovery, optimised for booking conversion, winner picked after 7 days.',node('split','Experiment','Push-first vs email-first',['2 paths · optimise for booking conversion','Pick winner at 95% confidence, ≥7d'])],
+ ]},
+ {id:'ai',cat:'ai',name:'Intelligence',h:'AI that decides who, what, where and when',p:'Predictions, recommendations and timing are first-class steps, and an assistant helps write copy, draft journeys and review your work.',items:[
+  ['Predictive split','Branch on daily-refreshed models: booking propensity, churn risk, cancellation risk, predicted 12-month value and ancillary upsell affinity.','High churn risk → issue a voucher; medium → inspiration email; low → a cheap lookalike-audience seed only.',node('ai','Predictive split','Churn risk',['Churn risk (90 days)','Scores refresh daily'],[['High'],['Medium'],['Low']])],
+  ['Best channel','Route each traveler to the channel they are most likely to engage with, skipping channels without consent.','A price-drop alert goes by push to app lovers, WhatsApp to chat-first travelers and email to everyone else.',node('ai','Best channel','Best channel per traveler',['3 channels ranked per traveler','Engagement history (AI)'],[['Email'],['Push'],['WhatsApp']])],
+  ['Recommendations','Fetch personalised hotels, destinations or ancillaries into the journey for later messages, with catalog filters.','“Similar to last viewed property”, free cancellation and review score 8+, four items into the email hotel block.',code('{% for hotel in context.recommendations %}\n  {{ hotel.name }} — {{ hotel.price | money }}\n{% endfor %}')],
+  ['Smart send time','On any message, deliver at each traveler’s habitual open hour within 24 hours. Delays can do the same.','A pre-trip upsell sent at 07:40 to an early commuter and at 21:10 to a night owl.',pills(['Per-message toggle','Respects quiet hours','Works in every channel'])],
+  ['AI copy assistant','Generate subject lines and headlines in Friendly, Urgent, Luxury or Concise tones, previewed with real traveler data.','Urgent tone: “Only 2 rooms left at Casa Azul Boutique Hotel for your dates”.',pills(['Friendly','Urgent','Luxury','Concise'])],
+  ['AI journey drafting & review','Describe a journey in a sentence and get a complete draft. The assistant also summarises any journey for stakeholders and recommends improvements you can apply in one click.','“Win back lapsed travelers with a voucher” → a weekly win-back journey with a churn split and 10% control.',pills(['Draft from a sentence','Journey summary','One-click recommendations'])],
+ ]},
+ {id:'data',cat:'data',name:'Data & actions',h:'Act on your systems, not just your inbox',p:'Journeys can change profiles, hand out rewards and talk to any service — and save what comes back for later steps.',items:[
+  ['Update profile','Set, increment or clear attributes, or add tags.','Tag travelers who clicked a family-attractions email as “family_intent”.',node('data','Update profile','Tag family intent',['Add tag family_intent'])],
+  ['Add to list','Add travelers to, or remove them from, a static list.','Build “Engaged in pre-trip journey” for a sales team export.',node('data','Add to list','Engaged travelers',['Add to “Journey — engaged travelers”'])],
+  ['Issue voucher','Assign a unique code from a voucher pool with an expiry, saved as {{context.voucher_code}}; choose what happens if the pool runs out.','WINBACK15 codes valid 30 days for high-churn-risk travelers.',node('data','Issue voucher','15% win-back code',['WINBACK15 — 15% off next stay','Expires after 30 days'])],
+  ['Loyalty reward','Award points, travel credit or a tier upgrade with a reason shown in loyalty history.','+50 points for every review submitted after a stay.',node('data','Loyalty reward','+50 points',['+50 loyalty points','Thanks for your review'])],
+  ['Wallet pass','Create or update an Apple / Google Wallet pass for the booking, with lock-screen notifications when details change.','Add the booking to the wallet at confirmation; update it if the guest changes dates.',node('data','Wallet pass','Booking pass',['Create “Booking confirmation” pass','Lock-screen notification on update'])],
+  ['Webhook','Call any HTTPS API with Liquid in headers and body, retries, a Success/Failed split, and optionally save the response.','Ask the payments service to retry a failed pay-later charge.',node('data','Webhook','Retry payment',['POST payments.internal…/v1/retry','3 retries'],[['Success','y'],['Failed','n']])],
+  ['Data lookup','Enrich the journey with live data such as destination weather, live booking details, flight status or local events.','“Sunny, 19°C in Lisbon — pack light” in the pre-arrival push.',code('{{ context.weather.summary }} → "Sunny, 19°C"')],
+  ['Notify team','Create a task or alert in Slack, Microsoft Teams, Salesforce or Zendesk.','Alert #vip-travelers when a high-value traveler abandons a large booking.',node('data','Notify team','Alert VIP desk',['Slack #vip-travelers','Assignee: VIP desk'])],
+ ]},
+ {id:'goals',cat:'end',name:'Goals & exits',h:'Know when the job is done',p:'Every journey has a primary conversion goal that drives reporting, lift and experiment winners; exits stop messaging the moment it is no longer relevant.',items:[
+  ['Conversion goal','A milestone step that records conversion within a window and can exit travelers who reach it.','“Recovered booking” = Booking confirmed within 7 days, exits on goal.',node('end','Conversion goal','Recovered booking',['“Recovered booking” = Booking confirmed','7-day window · exits on goal'])],
+  ['Journey goal & attribution','Primary and secondary goals, conversion window, revenue property and last-touch, first-touch, linear or time-decay attribution.','Primary: Booking confirmed in 7 days. Secondary: email clicks, taxi booked.',pills(['Last touch','First touch','Linear','Time decay'])],
+  ['Exit criteria','Remove travelers from anywhere in the journey when they perform an event or join a segment.','Leave the pre-trip journey immediately if the booking is cancelled.',pills(['Booking confirmed','Booking cancelled','Unsubscribed'])],
+  ['Move to journey','Hand travelers to another journey and exit this one, optionally carrying vouchers, recommendations and API data across.','Booking confirmed → move into “Pre-trip upsell & reminders”; checked out → “Post-stay review”.',node('end','Move to journey','Hand off to pre-trip',['Enter “Pre-trip upsell & reminders”','Carries journey context over'])],
+  ['Exit','An explicit end with a reason used in reporting.','“Control group”, “No booking”, “Trip started”.',node('end','Exit','Exit',['Reason: Trip started'])],
+ ]},
+ {id:'content',cat:'message',name:'Personalisation & content',h:'Every message speaks to one traveler, in their language',p:'Liquid personalisation, live previews and localisation are built into the message editor.',items:[
+  ['Personalisation tokens','Insert traveler, trip, intent, trigger-event and journey-context fields with one click; add fallbacks and filters.','Greets Maya by name and shows her check-in date in her own format.',code('Hi {{first_name | default: "traveler"}},\nCheck-in {{next_check_in_date | date: "%a %d %b"}}')],
+  ['Preview as traveler','Toggle between the personalised render and raw Liquid, switching between five test travelers and their languages.','See exactly what Jonas (German, business, no app) receives versus Maya.',pills(['Personalised','Liquid','5 test profiles'])],
+  ['Localisation','Nine languages, one-click machine translation to start from, per-journey language list, and a fallback rule: send the default language or skip.','A recovery email in EN, DE and FR; Italian speakers receive English.',pills(['English','Deutsch','Français','Español','Nederlands','Italiano','Português','日本語','हिन्दी'])],
+  ['Message A/B tests','Test up to four subject lines, titles or bodies inside one step, with weights, a winning metric and automatic winner selection.','Two subject lines 50/50 on click rate, winner picked after 24 hours.',pills(['Open rate','Click rate','Conversion rate','Revenue per recipient'])],
+ ]},
+ {id:'delivery',cat:'flow',name:'Delivery & compliance',h:'Respectful by default, compliant by design',p:'Guardrails apply across every journey so travelers are never over-messaged and consent is always honoured.',items:[
+  ['Quiet hours & time zones','Send in each traveler’s home time zone or the destination’s time zone for in-trip messages; hold marketing messages overnight (21:00–08:00 by default) and either send at the end or skip.','A 23:30 push in Tokyo waits until 08:00 the next morning.',pills(['Traveler local time','Delay or skip','Transactional bypass'])],
+  ['Frequency caps & priority','A global cap shared across journeys (e.g. 4 marketing messages per 7 days) and a journey priority that decides who wins when the cap is hit.','A traveler in three live journeys still gets at most four marketing messages a week — and never more than one SMS.',pills(['Cross-journey cap','Per-channel caps','High / Medium / Low priority','Send rate limit'])],
+  ['Entry rules','Re-entry never, after exit, after a cooldown, or in parallel; max entries per traveler; daily and lifetime caps; exclusion segments; require a consented channel.','Price-drop alerts can re-enter after a 3-day cooldown.',pills(['Cooldown','Daily cap','Exclusions'])],
+  ['Consent & compliance','Subscription groups per message, marketing versus transactional, GDPR mode, suppression list, data retention and hashed ad syncs.','Booking confirmations go out even to marketing opt-outs; deals never do.',pills(['Subscription groups','GDPR mode','Suppression list','Retention'])],
+  ['Control groups','A journey-level control group plus respect for a company-wide holdout, so lift is always measurable.','5% of entrants receive nothing; their booking rate is the baseline.',pills(['Journey control %','Global holdout','Seed / test list'])],
+ ]},
+ {id:'canvas',cat:'message',name:'Canvas experience',h:'Fast to build, easy to read',p:'Everything a power user expects, without getting in the way of a first-time user.',items:[
+  ['Build quickly','Drag from a searchable step library or click to add; press + under any open path or on any connection to insert a step; double-click the canvas to add anywhere.','Insert a delay between two messages without re-wiring anything.',pills(['Drag & drop','+ on open paths','Insert on connections','Double-click to add'])],
+  ['Stay organised','Auto-arrange, minimap, zoom and fit, snap to grid, canvas lock, sticky notes in four colours, and estimated reach on every step.','Shift+L tidies a 20-step journey into a readable tree.',pills(['Auto-arrange','Minimap','Sticky notes','Reach estimates'])],
+  ['Edit safely','Undo and redo, copy, paste and duplicate (across journeys), multi-select, right-click menus, and pausing a single step so travelers skip it without deleting it.','Pause one email while legal reviews it — the rest of the journey keeps running.',pills(['Undo / redo','Copy & paste','Pause a step','Right-click menus'])],
+  ['Keyboard first','Command palette (Ctrl/Cmd+K) to add steps, jump to any step or run any action, plus shortcuts for every common task. Light and dark themes.','Ctrl+K → “wait for event” adds it after the selected step.',pills(['Ctrl/Cmd K','1 / 2 / 3 modes','Shift L','?'])],
+ ]},
+ {id:'testing',cat:'entry',name:'Test & quality checks',h:'Catch problems before travelers do',p:'Checks run continuously while you build; errors block publishing, warnings are shown on the step and in a checks panel.',items:[
+  ['Traveler simulation','Look up a test traveler by name, email or booking ID, edit their data if needed, and step them through the journey with play, step and reset. The canvas highlights the path; the timeline shows each step’s time, outcome and why.','Priya (no booking yet) hits the 2-day timeout, gets the WhatsApp alert, then books after the price drop.',pills(['5 profiles','Consent-aware','Quiet-hour shifts','Scripted future events'])],
+  ['Automatic checks','Missing triggers or content in any language, unreachable steps, open paths, weights outside 0–100 or not adding to 100%, loops without a delay, SMS over 160 characters, missing opt-out text or unsubscribe footer, unknown personalisation tokens, non-https links, missing translations, no control group, schedule conflicts.','A red badge on “Random split”: weights add up to 95%, not 100%.',pills(['Errors block publish','Warnings guide','Click to jump to step'])],
+  ['Send tests','Send any message to a seed list rendered as a chosen test traveler.','QA receives the German version of the recovery email as Jonas.',pills(['Seed lists','Render as traveler'])],
+ ]},
+ {id:'governance',cat:'end',name:'Collaboration & governance',h:'Built for teams, approvals and audits',p:'Journeys move through clear statuses with an approval step, and every change is versioned and logged.',items:[
+  ['Statuses & scheduling','Draft, In review, Scheduled, Live, Paused, Stopped and Archived; schedule a start and an end for new entries; pause and resume at any time.','Schedule the January win-back for 5 Jan 10:00 and stop new entries on 31 Mar.',pills(['Draft','In review','Scheduled','Live','Paused','Stopped','Archived'])],
+  ['Approvals & publish checklist','Require sign-off from named approvers, who approve or request changes with a note; any edit after approval sends the journey back for review. A pre-flight checklist covers errors, warnings, goal, approval, overlap with other journeys and delivery settings.','Tom requests approval; Elena approves; the journey goes live.',pills(['Named approvers','Pre-flight checklist','Overlap check'])],
+  ['Safe edits to live journeys','Editing a live journey creates a draft while the published version keeps running; publish when ready and choose whether in-flight travelers move to the new version.','Add a WhatsApp step to a live journey without interrupting the travelers already mid-wait.',pills(['Draft of live','Discard draft','In-flight handling'])],
+  ['Versions, comments & audit','Version history with a diff against the draft and one-click restore; comments on the journey or any step with @mentions, replies and resolve; a full activity log; roles (viewer, editor, publisher, approver), duplicate and JSON export/import with validation.','Aiko comments on the VIP threshold; Elena replies; the change ships in v3.',pills(['Version diff','@mentions','Activity log','JSON export'])],
+ ]},
+];
+const toc=[['how','How it works'],...S.map(s=>[s.id,s.name]),['example','Worked example'],['analytics','Analytics'],['templates','Templates']];
+document.getElementById('toc').innerHTML=toc.map(([id,l])=>`<a href="#${id}">${l}</a>`).join('');
+document.getElementById('sections').innerHTML=S.map((s,i)=>`<section class="band${i%2===0?' alt':''}" id="${s.id}"><div class="in"><div class="sec-h"><div><div class="tag"><i style="background:${C[s.cat]}"></i>${s.name} · ${s.items.length}</div><h2>${s.h}</h2></div><p>${s.p}</p></div><div class="grid">${s.items.map(([n,d,ex,v])=>`<article class="card"><h3>${n}</h3><p>${d}</p><div class="ex"><b>Example:</b> ${ex}</div>${v}</article>`).join('')}</div></div></section>`).join('');
+
+document.getElementById('walk').innerHTML=[
+ ['Trigger','Checkout abandoned, ignoring travelers who left at room selection. Audience: all reachable travelers.'],
+ ['Delay','Wait 1 hour so in-session returners are not messaged.'],
+ ['If / else','Push enabled and app installed? Yes → push. No → email with smart send time.'],
+ ['Wait for event','Booked within 24 hours? Bookers reach the “Recovered booking” goal and exit.'],
+ ['If / else','Lifetime value over €2,000? Yes → alert the VIP desk in Slack.'],
+ ['Recommend','Otherwise fetch similar stays, send them by email, and add the traveler to a 14-day Google & Meta retargeting audience.'],
+ ['Settings','Goal: Booking confirmed in 7 days. Exit criteria: Booking confirmed. 5% control group. Quiet hours 21:00–08:00. Max 4 marketing messages per 7 days.'],
+].map(([a,b])=>`<div class="step"><b>${a}</b><span>${b}</span></div>`).join('');
+document.getElementById('maya').innerHTML=[
+ ['#0e9f6e','Day 0 · +0h','Entered','Performed “Checkout abandoned”'],
+ ['#d97706','Day 0 · +1h','Waited 1 hour',''],
+ ['#d6336c','Day 0 · +1h','Reachable by push → Yes','Push enabled and app installed'],
+ ['#2f5bff','Day 0 · +1h','Push delivered','“Your Lisbon stay is almost booked” in English'],
+ ['#d97706','Day 1 · +1h','No booking within 24 hours','Timed out'],
+ ['#d6336c','Day 1 · +1h','High-value traveler → Yes','Lifetime value €3,480'],
+ ['#0c8599','Day 1 · +1h','VIP desk alerted','Slack #vip-travelers'],
+].map(([c,w,t,d])=>`<div class="tli"><i style="background:${c}" aria-hidden="true"></i><div><small>${w}</small><b>${t}</b>${d?`<span>${d}</span>`:''}</div></div>`).join('');
+
+document.getElementById('kpis').innerHTML=[['Travelers entered · 30 days','30.9k',''],['Conversion rate','3.43%',''],['Revenue attributed','€491.0k',''],['Lift vs control','+38.9%','a']].map(([k,v,a])=>`<div class="kpi"><span>${k}</span><b class="${a}">${v}</b></div>`).join('');
+const fun=[['Sent',34400],['Delivered',32800],['Opened',10200],['Clicked',2163],['Converted',1059]];
+const rev=[['Email',341.8],['Mobile push',149.2]];
+document.getElementById('agrid').innerHTML=[
+ ['Message funnel','Sent to converted across all channels in the journey.',`<div class="bars">${fun.map(([k,v])=>`<div class="bar"><span>${k}</span><div><i style="width:${v/fun[0][1]*100}%"></i></div><b>${v.toLocaleString('en-GB')}</b></div>`).join('')}</div>`],
+ ['Revenue by channel','Attributed bookings value, last touch, in thousands of euros.',`<div class="bars">${rev.map(([k,v])=>`<div class="bar"><span>${k}</span><div><i style="width:${v/rev[0][1]*100}%;background:var(--green)"></i></div><b>€${v}k</b></div>`).join('')}</div>`],
+ ['On-canvas metrics','Every message step shows sent, open, click and revenue; other steps show entered, in step now and exited; paths show traffic and split percentages.',node('message','Mobile push','Push: finish your booking',['13.9k sent · 9.0% opened · 7.2% clicked','€149.2k revenue'])],
+ ['Test results','For random splits and experiments: entered, conversion, lift versus control and probability to be best, with the leading path flagged.',`<div class="bars">${[['Variant A',2.4],['Variant B',2.9],['Control',2.1]].map(([k,v])=>`<div class="bar"><span>${k}</span><div><i style="width:${v/2.9*100}%;background:${k==='Control'?'var(--slate)':'var(--pink)'}"></i></div><b>${v}%</b></div>`).join('')}</div>`],
+ ['Date ranges & export','7, 30 or 90 days, a daily trend of entries and conversions, and a one-click CSV of every step’s metrics.',pills(['7 / 30 / 90 days','Daily trend','Copy as CSV'])],
+].map(([n,d,v])=>`<article class="card"><h3>${n}</h3><p>${d}</p>${v}</article>`).join('');
+
+document.getElementById('tpl').innerHTML=[
+ ['Conversion','Abandoned checkout recovery','Push or email by reachability, VIP alert, retargeting.'],
+ ['Conversion','Wishlist price-drop alert','Best channel per traveler when a saved stay drops 10%+.'],
+ ['Pre-trip','Pre-trip upsell & reminders','Persona-based taxi, car and attraction upsells; weather push.'],
+ ['In-trip','Arrival & in-stay experiences','Airport arrival welcome, taxi offer, things to do tomorrow.'],
+ ['Post-trip','Post-stay review & reward','Review request, points for reviewers, service recovery.'],
+ ['Win-back','Lapsed traveler win-back','Weekly, churn-risk split, vouchers, 10% control.'],
+ ['Onboarding','Welcome & app onboarding','Welcome, app download voucher, price alerts.'],
+ ['Retention','Cancellation save','Responses by cancellation reason with price-match vouchers.'],
+ ['Cross-sell','Flight → hotel cross-sell','Hotels at the destination for flight-only bookers.'],
+ ['Loyalty','Birthday travel credit','€20 credit every year for opted-in members.'],
+ ['Pre-trip','Pay-later payment reminder','Transactional reminder, SMS on failure, payment retry.'],
+ ['Loyalty','Loyalty tier upgrade','Bonus points and perks explained across email and app.'],
+].map(([s,n,d])=>`<div class="tp"><small>${s}</small><b>${n}</b><span>${d}</span></div>`).join('');
+}
+</script>
+</body>
+</html>
