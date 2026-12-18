@@ -1,6 +1,6 @@
 import type { JNode, JEdge, Issue, Journey, RuleGroup, Rule } from './types';
 import { isGroup } from './types';
-import { defOf, segmentSize, eventVolume } from './catalog';
+import { defOf, segmentSize, eventVolume, hasSideEffect } from './catalog';
 import type { TestProfile } from './data';
 import { eventLabel, attrLabel } from './data';
 
@@ -167,7 +167,21 @@ export function estimates(j: Journey): Record<string, number> {
 /* ------------------------------------------------------------------ */
 /* Simulation                                                          */
 /* ------------------------------------------------------------------ */
-export interface SimStep { nodeId: string; label: string; kind: string; t: number; detail: string; outcome?: string; tone?: 'ok' | 'wait' | 'msg' | 'branch' | 'exit' | 'warn' }
+export interface SimStep { nodeId: string; label: string; kind: string; t: number; detail: string; outcome?: string; tone?: 'ok' | 'wait' | 'msg' | 'branch' | 'exit' | 'warn'; /** once-only key of a step that acted outside the journey */ key?: string }
+
+/**
+ * Idempotency key of one side effect: the same traveler, entry, journey version, step and visit always produce the
+ * same key, so a retried send can be recognised and dropped. `visit` counts passes through the step (loops).
+ */
+export const idempotencyKey = (journeyId: string, version: number | string, travelerId: string, entry: number, stepId: string, visit: number) =>
+  `${journeyId}:v${version}:${travelerId}:e${entry}:${stepId}:${visit}`;
+
+/** Deliver the side effects of a trace against a ledger of keys already delivered. Returns only what is new. */
+export function deliver(ledger: Set<string>, steps: SimStep[]): SimStep[] {
+  const sent: SimStep[] = [];
+  for (const s of steps) if (s.key && !ledger.has(s.key)) { ledger.add(s.key); sent.push(s); }
+  return sent;
+}
 
 function evalRule(r: Rule, p: TestProfile, nowH: number, history: { at: number; key: string; props?: any }[]): boolean {
   const a = p.attrs;
@@ -311,6 +325,13 @@ export function simulate(j: Journey, p: TestProfile, entryId?: string): SimStep[
     }
     if (!cur && steps[steps.length - 1]?.tone !== 'exit') steps.push({ nodeId: n.id, label: 'End of path', kind: 'end', t, detail: 'No further steps — traveler exits', tone: 'exit', outcome: 'Exited' });
   }
+  // Every step that acted outside the journey gets its once-only key.
+  const visits = new Map<string, number>();
+  for (const st of steps) {
+    if (!hasSideEffect(st.kind) || !(st.tone === 'msg' || st.tone === 'ok')) continue;
+    const v = (visits.get(st.nodeId) || 0) + 1; visits.set(st.nodeId, v);
+    st.key = idempotencyKey(j.id, j.liveVersion ?? 'draft', p.id, 1, st.nodeId, v);
+  }
   return steps;
 }
 
@@ -324,4 +345,59 @@ export function hasUnpublished(j: Journey): boolean {
   const v = j.versions.find(x => x.number === j.liveVersion);
   if (!v) return false;
   return behaviourSig(j.nodes, j.edges, j.settings) !== behaviourSig(v.snapshot.nodes, v.snapshot.edges, v.snapshot.settings);
+}
+
+/* ------------------------------------------------------------------ */
+/* Versioning: what happens to a traveler in flight when a new version is published */
+/* ------------------------------------------------------------------ */
+export type RemovedStepPolicy = 'exit' | 'nearest' | 'hold';
+export interface Migration {
+  /** the step the traveler continues from in the new version, or null when they leave or are held */
+  to: string | null;
+  reason: 'unchanged' | 'reconfigured' | 'rewired' | 'moved_to_next' | 'exited' | 'held' | 'kept_on_old_version';
+}
+type Graph = { nodes: JNode[]; edges: JEdge[] };
+
+/**
+ * The versioning rule.
+ * - "keep": the traveler finishes on the version they entered; nothing moves.
+ * - "move": a traveler in a step that still exists (same id and type) continues from that step, with its new settings
+ *   and its new connections. Time already waited counts, so a shortened delay can release them at once.
+ * - A traveler in a step that was removed follows the removed-step policy: exit (default), move to the nearest
+ *   surviving step downstream in the old version, or be held for a person to decide.
+ */
+export function migrateTraveler(oldV: Graph, newV: Graph, stepId: string, opts: { mode: 'move' | 'keep'; removed: RemovedStepPolicy }): Migration {
+  if (opts.mode === 'keep') return { to: stepId, reason: 'kept_on_old_version' };
+  const was = oldV.nodes.find(n => n.id === stepId);
+  const now = newV.nodes.find(n => n.id === stepId);
+  if (was && now && now.type === 'journey' && was.data.kind === now.data.kind) {
+    const outs = (g: Graph) => g.edges.filter(e => e.source === stepId).map(e => `${e.sourceHandle || 'next'}>${e.target}`).sort().join();
+    if (JSON.stringify(was.data.config) !== JSON.stringify(now.data.config) || !!was.data.disabled !== !!now.data.disabled) return { to: stepId, reason: 'reconfigured' };
+    return { to: stepId, reason: outs(oldV) === outs(newV) ? 'unchanged' : 'rewired' };
+  }
+  if (opts.removed === 'hold') return { to: null, reason: 'held' };
+  if (opts.removed === 'nearest') {
+    const seen = new Set([stepId]); const queue = [stepId];
+    while (queue.length) {
+      const id = queue.shift()!;
+      for (const e of oldV.edges.filter(x => x.source === id)) {
+        if (seen.has(e.target)) continue; seen.add(e.target);
+        const o = oldV.nodes.find(n => n.id === e.target), n = newV.nodes.find(x => x.id === e.target);
+        if (o && n && n.type === 'journey' && o.data.kind === n.data.kind && !defOf(n.data.kind)?.isEntry) return { to: e.target, reason: 'moved_to_next' };
+        queue.push(e.target);
+      }
+    }
+  }
+  return { to: null, reason: 'exited' };
+}
+
+/** How many travelers currently in flight end up where, if `newV` replaces `oldV`. */
+export function migrationImpact(oldJ: Journey, newV: Graph, opts: { mode: 'move' | 'keep'; removed: RemovedStepPolicy }, days = 30) {
+  const st = computeStats(oldJ, days).byNode;
+  const out = { inFlight: 0, unchanged: 0, reconfigured: 0, rewired: 0, moved_to_next: 0, exited: 0, held: 0, kept_on_old_version: 0 };
+  for (const n of oldJ.nodes) {
+    const c = st[n.id]?.current || 0; if (!c || n.type !== 'journey') continue;
+    out.inFlight += c; out[migrateTraveler(oldJ, newV, n.id, opts).reason] += c;
+  }
+  return out;
 }

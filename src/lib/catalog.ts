@@ -447,6 +447,8 @@ export const NODE_DEFS: NodeDef[] = [
 ];
 
 export const NOTE_ICON = StickyNote;
+/** Steps that act outside the journey: a message, or an action another system sees. These must happen at most once. */
+export const hasSideEffect = (kind: string) => !!defOf(kind)?.isChannel || ['ads', 'webhook', 'voucher', 'loyalty', 'wallet', 'agent_task', 'update_profile', 'add_to_segment'].includes(kind);
 export const defOf = (kind: string) => NODE_DEFS.find(d => d.kind === kind);
 export const ICONS_EXTRA = { Gauge };
 

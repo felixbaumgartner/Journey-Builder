@@ -42,9 +42,6 @@ export const journeyArb = (opts: { cyclic?: boolean } = {}) =>
     return mkJourney(nodes, edges, seed);
   });
 
-/** Steps that do something outside the journey: a message, or an action another system sees. */
-export const SIDE_EFFECT_KINDS = new Set([...NODE_DEFS.filter(d => d.isChannel).map(d => d.kind), 'ads', 'webhook', 'voucher', 'loyalty', 'wallet', 'agent_task', 'update_profile', 'add_to_segment']);
-
 const EXIT_EVENTS = ['booking_confirmed', 'booking_cancelled', 'unsubscribed', 'checked_out', 'review_submitted'];
 
 /** A journey with random exit rules and message timing options, plus a traveler with a random future. */

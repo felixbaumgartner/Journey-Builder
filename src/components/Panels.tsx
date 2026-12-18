@@ -136,7 +136,7 @@ export function SimulatorPanel() {
               return (
                 <div key={i} role="listitem" className={`tl ${s.tone} ${i > st.simIndex ? 'future' : ''} ${i === st.simIndex ? 'cur' : ''}`} onClick={() => stepTo(i)} tabIndex={0} onKeyDown={e => e.key === 'Enter' && stepTo(i)}>
                   <span className="dotc"><I size={14} /></span>
-                  <div className="tlc"><div className="when">{fmtHours(s.t)}</div><b>{s.label}</b><span>{s.detail}{s.outcome ? ` → ${s.outcome}` : ''}</span></div>
+                  <div className="tlc" title={s.key ? `Once-only key: ${s.key}` : undefined}><div className="when">{fmtHours(s.t)}{s.key && <span className="faint"> · sends once</span>}</div><b>{s.label}</b><span>{s.detail}{s.outcome ? ` → ${s.outcome}` : ''}</span></div>
                 </div>
               );
             })}
