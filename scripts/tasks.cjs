@@ -1,5 +1,5 @@
 // Task evidence: scripts six marketer tasks end to end against the built app and counts what a person would have to do.
-// Usage: npm run build && node scripts/tasks.cjs
+// Usage: npm run build && node scripts/tasks.cjs     exits 1 if a task cannot be finished or takes more actions than recorded in MOST_ACTIONS
 // "est. seconds" is a keystroke-level-model estimate for a practised user, not a measurement of people:
 //   pointing and clicking 1.3 s, choosing from a dropdown 2.6 s, each typed character or key 0.28 s, plus 1.35 s of thinking per action.
 const { chromium } = require('playwright');
@@ -67,6 +67,15 @@ const TASKS = {
   },
 };
 
+const MOST_ACTIONS = {
+  'Build abandoned-checkout recovery from blank': 15,
+  'Start a weekly audience journey from blank (non-event entry)': 4,
+  'Add a German translation to an email': 5,
+  'Insert a wait between two messages': 3,
+  'Find out why a traveler did not enter': 3,
+  'Publish with approval': 5,
+};
+
 (async () => {
   const browser = await chromium.launch(); const rows = [];
   for (const [name, run] of Object.entries(TASKS)) {
@@ -79,5 +88,7 @@ const TASKS = {
   }
   await browser.close();
   console.table(rows);
-  if (rows.some(r => r.failed)) process.exit(1);
+  // A task that can no longer be finished, or that now takes more actions than recorded here, fails the run.
+  const worse = rows.filter(r => r.failed || r.actions > MOST_ACTIONS[r.task]).map(r => r.failed ? `${r.task}: ${r.failed}` : `${r.task}: ${r.actions} actions, was ${MOST_ACTIONS[r.task]}`);
+  if (worse.length) { console.error('Tasks got harder:\n  ' + worse.join('\n  ')); process.exit(1); }
 })();
