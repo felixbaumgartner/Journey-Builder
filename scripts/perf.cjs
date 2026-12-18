@@ -1,10 +1,15 @@
 // Performance probe: loads synthetic journeys of increasing size into the built app and measures
 // load time, frame times while dragging a step, and typing latency in the inspector.
-// Usage: npm run build && node scripts/perf.cjs [sizes...]      e.g. node scripts/perf.cjs 50 200 500
+// Usage: npm run build && node scripts/perf.cjs [sizes...] [--runs=3] [--budget]
+//   --runs=N   repeat each size N times in a fresh page and report the median of each figure
+//   --budget   exit 1 if, at 500 steps, typing is over 60 ms per key or the 95th-percentile drag frame is over 50 ms
 const { chromium } = require('playwright');
 const path = require('path');
 const URL = 'file://' + path.resolve(__dirname, '../dist/index.html');
 const sizes = process.argv.slice(2).filter(a => /^\d+$/.test(a)).map(Number); if (!sizes.length) sizes.push(50, 200, 500);
+const arg = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.split('=')[1] : d; };
+const RUNS = Number(arg('runs', 1)); const BUDGET = process.argv.includes('--budget');
+const median = a => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 
 function synth(n) {
   const kinds = ['delay', 'email', 'condition', 'push', 'wait_event', 'sms', 'update_profile'];
@@ -22,7 +27,7 @@ const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.mi
 
 (async () => {
   const browser = await chromium.launch(); const out = [];
-  for (const n of sizes) {
+  for (const n of sizes) { const runs = []; for (let r = 0; r < RUNS; r++) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(URL); // first load seeds storage; then swap in the synthetic journey using the app's own settings shape
     await page.waitForSelector('.react-flow__node');
@@ -47,9 +52,18 @@ const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.mi
     await page.waitForTimeout(500);
     const name = await page.$('aside.inspector input[aria-label="Step name"]'); let type = NaN;
     if (name) { await name.click(); const t2 = Date.now(); for (const ch of 'abcdefghijklmnopqrst') { await page.keyboard.type(ch); await page.evaluate(() => new Promise(r => requestAnimationFrame(r))); } type = (Date.now() - t2) / 20; }
-    out.push({ steps: n, mounted, open_ms: open, autoArrange_ms: layout, drag_p50_ms: +pct(frames, 0.5).toFixed(1), drag_p95_ms: +pct(frames, 0.95).toFixed(1), type_ms_per_key: +type.toFixed(1) });
+    runs.push({ steps: n, mounted, open_ms: open, autoArrange_ms: layout, drag_p50_ms: +pct(frames, 0.5).toFixed(1), drag_p95_ms: +pct(frames, 0.95).toFixed(1), type_ms_per_key: +type.toFixed(1) });
     await page.close();
+  }
+    const row = {}; for (const k of Object.keys(runs[0])) row[k] = median(runs.map(x => x[k])); out.push(row);
   }
   await browser.close();
   console.table(out);
+  if (RUNS > 1) console.log(`each figure is the median of ${RUNS} runs`);
+  const big = out.find(r => r.steps === 500);
+  if (BUDGET && big) {
+    const over = [big.type_ms_per_key > 60 && `typing ${big.type_ms_per_key} ms per key (budget 60)`, big.drag_p95_ms > 50 && `drag p95 ${big.drag_p95_ms} ms (budget 50)`].filter(Boolean);
+    if (over.length) { console.error('Over budget at 500 steps: ' + over.join('; ')); process.exit(1); }
+    console.log(`Within budget at 500 steps: typing ${big.type_ms_per_key} ms per key (budget 60), drag p95 ${big.drag_p95_ms} ms (budget 50)`);
+  }
 })();
