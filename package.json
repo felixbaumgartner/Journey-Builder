@@ -1,7 +1,7 @@
 {
   "name": "journey-builder",
   "version": "1.0.0",
-  "description": "Journey Studio \u2014 a customer journey builder for online travel",
+  "description": "Journey Studio — a customer journey builder for online travel",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -15,6 +15,7 @@
   "license": "ISC",
   "dependencies": {
     "@xyflow/react": "^12.12.1",
+    "liquidjs": "10.31.0",
     "lucide-react": "^0.460.0",
     "nanoid": "^6.0.2",
     "react": "^18.3.1",

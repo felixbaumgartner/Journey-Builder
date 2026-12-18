@@ -3,7 +3,8 @@ import { isGroup } from './types';
 import { defOf, hasSideEffect } from './catalog';
 import { computeStats, hash } from './analytics';
 import type { TestProfile } from './data';
-import { eventLabel, attrLabel } from './data';
+import { eventLabel, attrLabel, ATTRIBUTES, EVENTS, SEGMENTS, PREDICTIVE, SYSTEM_FIELDS, TEST_PROFILES } from './data';
+import { analyse, fieldKind, eventHasProp, hasDefault, messageTexts, renderStrict, renderContext } from './liquid';
 
 /* ------------------------------------------------------------------ */
 /* Validation                                                          */
@@ -33,6 +34,8 @@ export function validateJourney(j: Journey): Issue[] {
       if (missing.length) issues.push({ nodeId: n.id, level: 'warning', msg: `Missing translations: ${missing.join(', ').toUpperCase()} (falls back to ${j.settings.localization.defaultLocale.toUpperCase()})`, area: n.data.label });
     }
   }
+  // the tracking plan is the one schema that triggers, conditions and personalisation are checked against
+  for (const n of flow) if (!n.data.disabled) for (const msg of planIssues(n, j, flow)) issues.push({ nodeId: n.id, area: n.data.label, ...msg });
   // loops without delay
   const hasCycleWithoutWait = detectInstantLoop(flow, j.edges);
   if (hasCycleWithoutWait) issues.push({ nodeId: hasCycleWithoutWait, level: 'error', msg: 'Loop without a delay or wait would message travelers instantly and repeatedly', area: 'Structure' });
@@ -141,6 +144,8 @@ export function simulate(j: Journey, p: TestProfile, entryId?: string): SimStep[
   const steps: SimStep[] = [];
   if (!entry) return steps;
   const history = [...p.events];
+  const triggerEvent = entry.data.kind === 'trigger_event' ? entry.data.config.event : undefined;
+  const provided = new Set<string>(); // journey-context values set by the steps this traveler has passed
   let t = 0; let cur: JNode | undefined = entry; let guard = 0; const loops = new Map<string, number>();
   const next = (n: JNode, handle = 'next') => { const e = j.edges.find(e => e.source === n.id && (e.sourceHandle || 'next') === handle); return e ? flow.find(x => x.id === e.target) : undefined; };
   // Exit criteria: the journey's exit events, plus the goal event when "exit travelers when they convert" is on.
@@ -177,10 +182,15 @@ export function simulate(j: Journey, p: TestProfile, entryId?: string): SimStep[
       // Re-check at the actual send time: a message held for smart send time or quiet hours must not go out after an exit.
       const late = exitHit(t);
       if (late) { steps.push({ ...base, t: Math.max(base.t, late.at), detail: `Not sent — exit criteria met while the message was held: ${eventLabel(late.key)}`, tone: 'exit', outcome: 'Exited' }); cur = undefined; break; }
-      const locale = (c.locales || []).includes(p.attrs.language) ? p.attrs.language : j.settings.localization.defaultLocale;
+      const locale = (c.locales || []).includes(p.attrs.language) ? p.attrs.language : (c.locales || []).includes(j.settings.localization.defaultLocale) ? j.settings.localization.defaultLocale : (c.locales || ['en'])[0];
+      // strict rendering: a message that cannot be personalised for this traveler is not sent
+      const rc = renderContext(p, { triggerEvent, provided: [...provided], journeyName: j.name });
+      const bad = messageTexts(c.content?.[locale]).map(x => ({ x, r: renderStrict(x.text, rc) })).find(y => !y.r.ok);
+      if (bad) { steps.push({ ...base, t, detail: `Not sent — ${(bad.r as any).error} in the ${bad.x.where}`, tone: 'warn', outcome: 'Not sent' }); cur = next(n); continue; }
       steps.push({ ...base, t, detail: `Sent in ${locale.toUpperCase()}${note}`, tone: 'msg', outcome: 'Delivered' });
       cur = next(n); continue;
     }
+    for (const key of provides(n)) provided.add(key);
     switch (n.data.kind) {
       case 'delay': {
         let h = c.mode === 'duration' ? durH(c.amount, c.unit) : c.mode === 'until_attr' ? 72 : 14;
@@ -310,6 +320,68 @@ export function migrationImpact(oldJ: Journey, newV: Graph, opts: { mode: 'move'
   for (const n of oldJ.nodes) {
     const c = st[n.id]?.current || 0; if (!c || n.type !== 'journey') continue;
     out.inFlight += c; out[migrateTraveler(oldJ, newV, n.id, opts).reason] += c;
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* Tracking plan checks                                                 */
+/* ------------------------------------------------------------------ */
+const attrDef = (k: string) => ATTRIBUTES.find(a => a.key === k);
+const eventDef = (k: string) => EVENTS.find(e => e.key === k);
+/** Journey-context values a step makes available to the steps after it. */
+export function provides(n: JNode): string[] {
+  const c = n.data.config;
+  if (['recommendation', 'voucher', 'data_lookup', 'webhook'].includes(n.data.kind)) return c.saveAs ? [String(c.saveAs)] : [];
+  if (n.data.kind === 'loyalty') return ['points_awarded'];
+  return [];
+}
+/** Journey-context values that are set by some step before this one. */
+export const providedBefore = (id: string, j: Journey): string[] => { const up = upstream(id, j); return [...new Set(j.nodes.filter(x => up.has(x.id) && !x.data.disabled).flatMap(provides))]; };
+function upstream(id: string, j: Journey): Set<string> {
+  const seen = new Set<string>(); const stack = [id];
+  while (stack.length) { const x = stack.pop()!; for (const e of j.edges) if (e.target === x && !seen.has(e.source)) { seen.add(e.source); stack.push(e.source); } for (const n of j.nodes) if (n.data.kind === 'jump' && n.data.config.target === x && !seen.has(n.id)) { seen.add(n.id); stack.push(n.id); } }
+  return seen;
+}
+/** Fields that some travelers do not have: read from the test travelers, the sample of the population the editor has. */
+const sometimesMissing = (field: string) => { const root = field.split(/[.[]/)[0]; const sys = SYSTEM_FIELDS.find(f => f.key === root); return sys ? !sys.always : TEST_PROFILES.some(p => p.attrs[root] === undefined || p.attrs[root] === null || p.attrs[root] === ''); };
+
+function planIssues(n: JNode, j: Journey, flow: JNode[]): { level: 'error' | 'warning'; msg: string }[] {
+  const out: { level: 'error' | 'warning'; msg: string }[] = []; const c = n.data.config; const k = n.data.kind;
+  const propCheck = (event: string, filters: any[] | undefined) => { for (const f of filters || []) if (!eventDef(event)?.props.some(p => p.key === f.prop)) out.push({ level: 'error', msg: `“${f.prop}” is not a property of ${eventLabel(event)} in the tracking plan` }); };
+  const eventCheck = (event: string, filters?: any[]) => { if (!event) return; if (!eventDef(event)) out.push({ level: 'error', msg: `Unknown event “${event}” — not in the tracking plan` }); else propCheck(event, filters); };
+  const rules = (g: RuleGroup | undefined) => { for (const r of g?.rules || []) { if (isGroup(r)) { rules(r); continue; }
+    if (r.source === 'attribute' && r.field && !attrDef(r.field)) out.push({ level: 'error', msg: `Unknown attribute “${r.field}” in a condition` });
+    if (r.source === 'event') eventCheck(r.field, r.propFilters);
+    if (r.source === 'segment' && r.value && !SEGMENTS.some(s => s.id === r.value)) out.push({ level: 'error', msg: 'A condition refers to a segment that no longer exists' });
+    if (r.source === 'predictive' && r.field && !PREDICTIVE.some(p => p.key === r.field)) out.push({ level: 'error', msg: `Unknown prediction “${r.field}” in a condition` });
+  } };
+  if (k === 'trigger_event' || k === 'wait_event') eventCheck(c.event, c.propFilters);
+  if (k === 'goal') eventCheck(c.event);
+  if ((k === 'trigger_date' || (k === 'delay' && c.mode === 'until_attr')) && c.attribute && attrDef(c.attribute)?.type !== 'date') out.push({ level: 'error', msg: `“${c.attribute}” is not a date attribute in the tracking plan` });
+  if (k === 'update_profile') for (const u of c.updates || []) if (u.op !== 'tag' && !attrDef(u.attribute)) out.push({ level: 'error', msg: `Unknown attribute “${u.attribute}”` });
+  rules(c.rules); rules(c.filters); for (const b of c.branches || []) rules(b.rules);
+
+  if (defOf(k)?.isChannel) {
+    const triggers = flow.filter(x => defOf(x.data.kind)?.isEntry); const evTriggers = triggers.filter(x => x.data.kind === 'trigger_event' && x.data.config.event);
+    const up = upstream(n.id, j); const provided = new Set(flow.filter(x => up.has(x.id) && !x.data.disabled).flatMap(provides));
+    const said = new Set<string>(); const say = (level: 'error' | 'warning', msg: string) => { if (!said.has(msg)) { said.add(msg); out.push({ level, msg }); } };
+    for (const loc of c.locales?.length ? c.locales : ['en']) for (const { text } of messageTexts(c.content?.[loc])) {
+      const r = analyse(text); if (r.syntaxError) continue;
+      for (const f of r.fields) {
+        const kind = fieldKind(f);
+        if (kind === 'event') {
+          if (!evTriggers.length) say('error', `{{${f}}} needs an event trigger: this journey does not start from an event`);
+          else for (const t of evTriggers) if (!eventHasProp(t.data.config.event, f)) say('error', `{{${f}}} is not a property of the trigger event “${eventLabel(t.data.config.event)}”`);
+          if (evTriggers.length && triggers.length > evTriggers.length && !hasDefault(text, f)) say('warning', `{{${f}}} has no default: travelers who enter through “${triggers.find(t => !evTriggers.includes(t))!.data.label}” will not receive this message`);
+        } else if (kind === 'context') {
+          const key = f.split(/[.[]/)[1];
+          if (key && !provided.has(key) && !hasDefault(text, f)) say('error', `{{${f}}} is not set by any earlier step and has no default`);
+        } else if ((kind === 'attribute' || kind === 'system') && sometimesMissing(f) && !hasDefault(text, f)) {
+          say('warning', `{{${f}}} has no default: travelers without it will not receive this message`);
+        }
+      }
+    }
   }
   return out;
 }

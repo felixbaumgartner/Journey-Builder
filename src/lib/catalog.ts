@@ -6,6 +6,7 @@ import {
 import type { Category, Output, Issue, RuleGroup, Rule } from './types';
 import { isGroup } from './types';
 import { attrLabel, eventLabel, segName, EVENTS, PREDICTIVE, SEGMENTS, fmt } from './data';
+import { analyse, fieldKind, messageTexts } from './liquid';
 
 export const CATEGORIES: { id: Category; label: string; color: string; desc: string }[] = [
   { id: 'entry', label: 'Entry triggers', color: '#0e9f6e', desc: 'How travelers enter the journey' },
@@ -118,12 +119,6 @@ const one: Output[] = [{ id: 'next', label: 'Next', tone: 'neutral' }];
 const withFallback = (c: any): Output[] => (c.fallback ? [{ id: 'next', label: 'Sent', tone: 'yes' }, { id: 'fallback', label: 'Unreachable', tone: 'no' }] : one);
 const durText = (n: number, u: string) => `${n} ${n === 1 ? u.replace(/s$/, '') : u}`;
 
-const KNOWN_TOKENS = new Set(['first_name', 'last_name', 'loyalty_tier', 'loyalty_points', 'home_city', 'currency', 'next_trip_city', 'next_check_in_date', 'next_check_out_date', 'booking_id', 'property_name', 'last_search_destination', 'last_viewed_property', 'wishlist_count', 'short_link', 'days_until_check_in', 'destination', 'user_id', 'journey_name', 'email', 'phone', 'country', 'language']);
-export function unknownTokens(text: string): string[] {
-  const out: string[] = [];
-  String(text || '').replace(/\{\{\s*([\w.]+)/g, (_m, k: string) => { if (!KNOWN_TOKENS.has(k) && !/^(event|context|api|hotel|item)\./.test(k) && !out.includes(k)) out.push(k); return ''; });
-  return out;
-}
 const channelValidate = (kind: string) => (c: any): Issue[] => {
   const all: Issue[] = [];
   const locs: string[] = c.locales?.length ? c.locales : ['en'];
@@ -142,9 +137,13 @@ const channelValidate = (kind: string) => (c: any): Issue[] => {
 };
 const channelValidateOne = (kind: string, c: any, content: any): Issue[] => {
   const out: Issue[] = [];
-  const texts = [content.subject, content.preheader, content.title, content.body, content.headline, content.cta, ...(content.blocks || []).map((b: any) => b.text)].join(' ');
-  const unk = unknownTokens(texts);
-  if (unk.length) out.push({ level: 'warning', msg: `Unknown personalisation token${unk.length > 1 ? 's' : ''}: ${unk.map(u => '{{' + u + '}}').join(', ')}` });
+  // personalisation is parsed by the real Liquid engine: a syntax error or a field outside the tracking plan would fail at send time
+  for (const { where, text } of messageTexts(content)) {
+    const r = analyse(text);
+    if (r.syntaxError) { out.push({ level: 'error', msg: `Personalisation error in the ${where}: ${r.syntaxError}` }); continue; }
+    const unknown = r.fields.filter(f => fieldKind(f) === 'unknown');
+    if (unknown.length) out.push({ level: 'error', msg: `Unknown field${unknown.length > 1 ? 's' : ''} in the ${where}: ${unknown.map(u => '{{' + u + '}}').join(', ')} — not in the tracking plan` });
+  }
   if (kind === 'email') (content.blocks || []).filter((b: any) => b.type === 'button' && b.url && !/^https:\/\//.test(b.url)).forEach(() => out.push({ level: 'warning', msg: 'A button link is not an https:// URL' }));
   if (kind === 'email') {
     if (!content.subject?.trim()) out.push({ level: 'error', msg: 'Email subject is empty' });
