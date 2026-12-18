@@ -295,7 +295,7 @@ export const useStore = create<S>((set, get) => ({
     let edges = j.edges.filter(e => !set_.has(e.source) && !set_.has(e.target));
     if (ids.length === 1) {
       const ins = j.edges.filter(e => e.target === ids[0]); const outs = j.edges.filter(e => e.source === ids[0]);
-      if (ins.length === 1 && outs.length === 1) edges.push({ id: uid('e'), source: ins[0].source, sourceHandle: ins[0].sourceHandle, target: outs[0].target, type: 'journey' });
+      if (ins.length === 1 && outs.length === 1 && ins[0].source !== outs[0].target) edges.push({ id: uid('e'), source: ins[0].source, sourceHandle: ins[0].sourceHandle, target: outs[0].target, type: 'journey' });
     }
     get().patchJourney({ nodes: j.nodes.filter(n => !set_.has(n.id)), edges });
     get().toast(`Deleted ${ids.length} step${ids.length > 1 ? 's' : ''}`, 'info', { label: 'Undo', fn: () => get().undo() });
