@@ -41,3 +41,34 @@ export const journeyArb = (opts: { cyclic?: boolean } = {}) =>
     }
     return mkJourney(nodes, edges, seed);
   });
+
+/** Steps that do something outside the journey: a message, or an action another system sees. */
+export const SIDE_EFFECT_KINDS = new Set([...NODE_DEFS.filter(d => d.isChannel).map(d => d.kind), 'ads', 'webhook', 'voucher', 'loyalty', 'wallet', 'agent_task', 'update_profile', 'add_to_segment']);
+
+const EXIT_EVENTS = ['booking_confirmed', 'booking_cancelled', 'unsubscribed', 'checked_out', 'review_submitted'];
+
+/** A journey with random exit rules and message timing options, plus a traveler with a random future. */
+export const scenarioArb = (opts: { cyclic?: boolean } = {}) =>
+  fc.record({
+    j: journeyArb(opts),
+    exitEvents: fc.subarray(EXIT_EVENTS),
+    exitOnGoal: fc.boolean(),
+    goalEvent: fc.constantFrom(...EXIT_EVENTS),
+    quiet: fc.boolean(),
+    flags: fc.array(fc.tuple(fc.boolean(), fc.boolean(), fc.boolean()), { minLength: 30, maxLength: 30 }),
+    base: fc.nat(4),
+    events: fc.array(fc.record({ at: fc.integer({ min: 1, max: 400 }), key: fc.constantFrom(...EXIT_EVENTS, 'email_clicked', 'push_opened', 'taxi_booked') }), { maxLength: 8 }),
+    consent: fc.array(fc.boolean(), { minLength: 5, maxLength: 5 }),
+  }).map(({ j, exitEvents, exitOnGoal, goalEvent, quiet, flags, base, events, consent }) => {
+    j.settings.exitCriteria.events = exitEvents;
+    j.settings.goal = { ...j.settings.goal, event: goalEvent, exitOnGoal };
+    j.settings.delivery.quietHours = quiet;
+    j.settings.entry.exclusionSegments = [];
+    j.nodes.forEach((n, i) => {
+      const d = defOf(n.data.kind)!; const [a, b, c] = flags[i % flags.length];
+      if (d.isChannel) n.data.config = { ...n.data.config, sto: a, messageType: b ? 'transactional' : 'marketing', fallback: c };
+      if (d.isEntry && n.data.kind === 'trigger_event') n.data.config = { ...n.data.config, event: 'search_performed' };
+      if (d.isEntry && n.data.kind === 'trigger_segment') n.data.config = { ...n.data.config, segment: 'seg_all' };
+    });
+    return { j, exitEvents: [...new Set([...exitEvents, ...(exitOnGoal ? [goalEvent] : [])])], events, base, consent };
+  });
