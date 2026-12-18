@@ -247,7 +247,7 @@ export const TEMPLATES: Template[] = [
       const c = g.add('condition', { rules: grp([rule({ source: 'attribute', field: 'pay_at_property', op: 'is_true' })]) }, 'Pay-later booking?');
       const e = g.add('email', { messageType: 'transactional', subscriptionGroup: 'Trip updates (transactional)' }, 'Email: payment due soon', 'pretrip');
       const w = g.add('wait_event', { event: 'payment_failed', timeout: 3, unit: 'days' }, 'Payment failed?');
-      const s = g.add('sms', { messageType: 'transactional', subscriptionGroup: 'Trip updates (transactional)', content: { en: { body: 'Hi {{first_name}}, your payment for {{property_name}} did not go through. Update your card: {{short_link}}', senderId: 'TRAVEL', shortenLinks: true } } }, 'SMS: update payment');
+      const s = g.add('sms', { messageType: 'transactional', subscriptionGroup: 'Trip updates (transactional)', content: { en: { body: 'Hi {{first_name}}, your payment for {{property_name | default: "your booking"}} did not go through. Update your card: {{short_link}}', senderId: 'TRAVEL', shortenLinks: true } } }, 'SMS: update payment');
       const wh = g.add('webhook', { url: 'https://payments.internal.example.com/v1/retry' }, 'Retry payment');
       const x = g.add('exit', {}, 'Exit'); const x2 = g.add('exit', { reason: 'Not pay-later' }, 'Exit');
       g.chain(t, c); g.link(c, e, 'yes'); g.link(c, x2, 'no'); g.link(e, w); g.link(w, s, 'yes'); g.link(w, x, 'timeout'); g.link(s, wh);
