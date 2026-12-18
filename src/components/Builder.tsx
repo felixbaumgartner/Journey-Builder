@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import {
   ArrowLeft, Undo2, Redo2, ShieldCheck, MessagesSquare, History, Sparkles, Settings, Rocket, Share2, MoreHorizontal, Pause, Play, Square, CopyPlus, FolderOpen,
@@ -142,7 +142,16 @@ function Inner() {
   const key = deferredKey;
   const issues = useMemo(() => validateJourney(j), [key]);
   const issuesBy = useMemo(() => { const m: Record<string, Issue[]> = {}; issues.forEach(i => { if (i.nodeId) (m[i.nodeId] ||= []).push(i); }); return m; }, [issues]);
-  const est = useMemo(() => { const s = computeStats(j, 30); const o: Record<string, number> = {}; Object.entries(s.byNode).forEach(([k, v]) => (o[k] = v.entered)); return o; }, [key]);
+  // Reach estimates come from the same traveler log as Performance mode, so the two always agree. The log is rebuilt
+  // after a pause in editing rather than on every keystroke (measured: see docs/findings.md).
+  const reach = (jj: typeof j) => { const o: Record<string, number> = {}; Object.entries(computeStats(jj, 30).byNode).forEach(([k, v]) => (o[k] = v.entered)); return o; };
+  const [est, setEst] = useState<Record<string, number>>(() => reach(j));
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    const t = setTimeout(() => setEst(reach(useStore.getState().cur() || j)), 350);
+    return () => clearTimeout(t);
+  }, [key]);
   const stats = useMemo(() => (st.mode === 'analytics' ? computeStats(j, st.range) : null), [key, st.mode, st.range]);
   const connected = useMemo(() => new Set(j.edges.map(e => `${e.source}:${e.sourceHandle || 'next'}`)), [j.edges]);
   const comments = useMemo(() => { const m: Record<string, number> = {}; j.comments.forEach(c => { if (c.nodeId && !c.resolved) m[c.nodeId] = (m[c.nodeId] || 0) + 1; }); return m; }, [j.comments]);
