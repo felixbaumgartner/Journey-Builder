@@ -99,9 +99,9 @@ export function Composer() {
         <div className="modal-h">
           <div className="jn-ic" style={{ ['--c' as any]: '#2f5bff' }}><d.icon size={18} /></div>
           <div style={{ flex: 1, minWidth: 0 }}><div className="tiny muted b">{d.label} editor</div><h2 id="cmp-title" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{node.data.label}</h2></div>
-          <div className="row wrap" role="tablist" aria-label="Language">
+          <div className="row wrap" role="group" aria-label="Language">
             <Languages size={16} className="muted" />
-            {locs.map(l => <button key={l} role="tab" aria-selected={l === loc} className={'chip' + (l === loc ? ' sel' : '')} onClick={() => setLocale(l)}>{l.toUpperCase()}</button>)}
+            {locs.map(l => <button key={l} aria-pressed={l === loc} aria-label={`Edit ${l.toUpperCase()} version`} className={'chip' + (l === loc ? ' sel' : '')} onClick={() => setLocale(l)}>{l.toUpperCase()}</button>)}
             <select className="select" style={{ width: 130, height: 28, fontSize: 12.5 }} value="" aria-label="Add translation" onChange={e => e.target.value && translate(e.target.value)}>
               <option value="">+ Translate…</option>{LOCALES.filter(l => !locs.includes(l.code)).map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
             </select>

@@ -218,7 +218,7 @@ export function CommandPalette() {
       <div className="cmdk" role="dialog" aria-modal="true" aria-label="Command palette">
         <input autoFocus placeholder="Type a command, step or action…" aria-label="Command" value={q} onChange={e => { setQ(e.target.value); setI(0); }}
           onKeyDown={e => { if (e.key === 'Escape') close(); if (e.key === 'ArrowDown') { e.preventDefault(); setI(x => Math.min(items.length - 1, x + 1)); } if (e.key === 'ArrowUp') { e.preventDefault(); setI(x => Math.max(0, x - 1)); } if (e.key === 'Enter' && items[i]) run(items[i]); }} />
-        <div className="cmdk-list" role="listbox">
+        <div className="cmdk-list" role="listbox" aria-label="Commands">
           {items.slice(0, 80).map((x, k) => {
             const head = x.g !== lastG ? <div className="cmdk-group">{x.g}</div> : null; lastG = x.g;
             return <div key={k}>{head}<button role="option" aria-selected={k === i} className={'cmdk-item' + (k === i ? ' on' : '')} onMouseEnter={() => setI(k)} onClick={() => run(x)}>{x.l}{x.k && <span className="g"><kbd>{x.k}</kbd></span>}</button></div>;

@@ -469,7 +469,20 @@ export function sanitizeJourneyGraph(nodes: any[], edges: any[]): { nodes: any[]
     return { id: n.id, type: 'journey', position: pos, data: { kind: n.data.kind, label: String(n.data.label || d.label), config, notes: n.data.notes, disabled: !!n.data.disabled } };
   });
   const ids = new Set(ok.map(n => n.id));
-  const okEdges = (Array.isArray(edges) ? edges : []).filter(e => e && ids.has(e.source) && ids.has(e.target) && e.source !== e.target).map(e => ({ id: String(e.id || uid('e')), source: e.source, sourceHandle: e.sourceHandle || 'next', target: e.target, type: 'journey' }));
+  const byId = new Map(ok.map(n => [n.id, n]));
+  const taken = new Set<string>(); const usedIds = new Set<string>();
+  const okEdges: { id: string; source: string; sourceHandle: string; target: string; type: string }[] = [];
+  for (const e of Array.isArray(edges) ? edges : []) {
+    if (!e || typeof e !== 'object' || !ids.has(e.source) || !ids.has(e.target) || e.source === e.target) continue;
+    const src = byId.get(e.source), tgt = byId.get(e.target);
+    if (src.type !== 'journey' || tgt.type !== 'journey' || defOf(tgt.data.kind)!.isEntry) continue; // notes and entry triggers take no incoming connections
+    const outs = defOf(src.data.kind)!.outputs(src.data.config).map(o => o.id);
+    const handle = outs.includes(e.sourceHandle) ? e.sourceHandle : !e.sourceHandle && outs.length ? outs[0] : null;
+    if (handle == null || taken.has(e.source + ':' + handle)) continue; // unknown output, or that output is already connected
+    taken.add(e.source + ':' + handle);
+    let id = typeof e.id === 'string' && e.id && !usedIds.has(e.id) ? e.id : uid('e'); usedIds.add(id);
+    okEdges.push({ id, source: e.source, sourceHandle: handle, target: e.target, type: 'journey' });
+  }
   dropped += (Array.isArray(edges) ? edges.length : 0) - okEdges.length;
   return { nodes: ok, edges: okEdges, dropped };
 }

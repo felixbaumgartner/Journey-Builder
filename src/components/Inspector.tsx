@@ -28,10 +28,10 @@ export function Inspector({ node, issues, stats, mode }: { node: JNode; issues: 
   return (
     <aside className="inspector" aria-label="Step settings">
       <div className="insp-h">
-        <div className="insp-title">
-          <div className="jn-ic" style={{ ['--c' as any]: color }}><Icon size={18} /></div>
+        <div className="insp-title" style={{ ['--c' as any]: color }}>
+          <div className="jn-ic"><Icon size={18} /></div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="jn-k" style={{ color }}>{d.label}</div>
+            <div className="jn-k">{d.label}</div>
             <input value={node.data.label} aria-label="Step name" readOnly={ro} onChange={e => st.updateNode(node.id, { label: e.target.value })} />
           </div>
           <button className="btn icon ghost" aria-label="Close step settings" onClick={() => st.select(null)}><X size={18} /></button>
@@ -311,7 +311,7 @@ function ConfigForm({ node, up }: { node: JNode; up: (p: any, k?: string) => voi
     case 'condition': return (
       <>
         <RuleBuilder group={c.rules} onChange={g => up({ rules: g }, 'rules')} />
-        <div className="callout info"><Info size={16} /><span>Travelers matching go down <b style={{ color: 'var(--ok)' }}>Yes</b>, everyone else down <b style={{ color: 'var(--err)' }}>No</b>. Evaluated when each traveler reaches this step.</span></div>
+        <div className="callout info"><Info size={16} /><span>Travelers matching go down <b style={{ color: 'var(--ok-ink)' }}>Yes</b>, everyone else down <b style={{ color: 'var(--err-ink)' }}>No</b>. Evaluated when each traveler reaches this step.</span></div>
         <div className="small muted">Plain English: {describeGroup(c.rules)}</div>
       </>
     );
