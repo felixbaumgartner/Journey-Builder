@@ -35,6 +35,10 @@ function reconciles(j: ReturnType<typeof mkJourney>, days: number) {
   if (T.treated) expect(T.convRate).toBeCloseTo(T.conversions / T.treated, 12);
   if (T.holdout) expect(T.controlRate).toBeCloseTo(T.holdoutConversions / T.holdout, 12);
   expect(T.ci[0]).toBeLessThanOrEqual(T.diff); expect(T.ci[1]).toBeGreaterThanOrEqual(T.diff);
+  // intervals are computed on the travelers actually simulated, never on scaled counts
+  expect(T.simulated * T.weight).toBe(T.entered);
+  const raw = rateDiff(T.conversions / T.weight, T.treated / T.weight, T.holdoutConversions / T.weight, T.holdout / T.weight);
+  expect(T.diff).toBeCloseTo(raw.diff, 12); expect(T.ci[0]).toBeCloseTo(raw.ci[0], 12); expect(T.ci[1]).toBeCloseTo(raw.ci[1], 12);
   // every figure is a whole number of travelers
   for (const n of flow) for (const v of [st(n.id).entered, st(n.id).current, st(n.id).sent ?? 0, st(n.id).converted ?? 0]) expect(Number.isInteger(v) && v % T.weight === 0).toBe(true);
   // splits: the arms are the step's outputs, and bookings never exceed entrants
@@ -74,6 +78,15 @@ describe('sample analytics: every figure comes from one traveler log', () => {
     const s = reconciles(j, 30);
     for (const sp of s.splits) if (sp.srm) expect(sp.srm.p, 'a correctly randomised split was flagged').toBeGreaterThan(0.0005);
     expect(s.totals.entered).toBeGreaterThan(0);
+  });
+});
+
+describe('scaled audiences', () => {
+  it('a fair split on an audience larger than the simulation cap is not reported as a sample ratio mismatch', () => {
+    // win-back enters ~163k travelers, more than are simulated; over 80 seeds a fair 45/45/10 split may be flagged at most once
+    const t = TEMPLATES.find(x => x.id === 't_winback')!; let flagged = 0; let scaled = 0;
+    for (let seed = 1; seed <= 80; seed++) { const g = t.build(); const s = computeStats(mkJourney(g.nodes, g.edges, seed), 30); if (s.totals.weight > 1) scaled++; if (s.splits.some(sp => sp.srm && !sp.srm.ok)) flagged++; }
+    expect(scaled).toBeGreaterThan(40); expect(flagged).toBeLessThanOrEqual(1);
   });
 });
 
