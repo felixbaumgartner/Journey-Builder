@@ -22,7 +22,7 @@ const ENTRY_EXAMPLES: Record<string, string> = {
   trigger_geo: 'On arrival somewhere, e.g. landing at the destination airport',
   trigger_api: 'From your own systems, e.g. a failed payment',
 };
-/** Above this many steps only on-screen steps are mounted (measured: 3× faster typing and dragging at 500 steps). */
+/** Above this many steps only on-screen steps are mounted. Measured in docs/findings.md: by 150 steps, mounting everything is over the typing budget. */
 export const VIRTUALIZE_ABOVE = 100;
 export interface Ctx {
   mode: 'build' | 'analytics' | 'test';
