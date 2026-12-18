@@ -29,6 +29,8 @@ button { cursor: pointer; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 h1, h2, h3, h4 { margin: 0; letter-spacing: -0.01em; }
 p { margin: 0; }
+/* Checkboxes keep their size when a long label wraps, and keep 24px of room around them so they are easy to hit. */
+input[type=checkbox], input[type=radio] { width: 16px; height: 16px; margin: 4px; flex: none; }
 kbd { font: 11px var(--mono); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--border-2); border-bottom-width: 2px; background: var(--surface); color: var(--muted); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 10px; border: 2px solid transparent; background-clip: content-box; }
