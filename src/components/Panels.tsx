@@ -5,7 +5,6 @@ import { defOf, NODE_DEFS } from '../lib/catalog';
 import type { Issue, Journey } from '../lib/types';
 import { TEST_PROFILES, fmt, pct, money, eventLabel, TEAM, segName } from '../lib/data';
 import { simulate, fmtHours, computeStats } from '../lib/engine';
-import { rateDiff } from '../lib/analytics';
 import { Avatar, Field, Seg, Select, timeAgo } from './ui';
 
 function Panel({ title, icon, onClose, children, actions }: any) {
@@ -215,7 +214,7 @@ export function AnalyticsPanel() {
             {' '}That is about <b>{fmt(T.incremental)}</b> extra bookings ({fmt(T.incrementalCi[0])} to {fmt(T.incrementalCi[1])}).
             {!T.significant && ' The interval includes zero, so the effect is not established yet.'}
           </span></div>
-          <div className="tiny muted">Bookings per traveler, {fmt(T.treated)} messaged against {fmt(T.holdout)} held out ({pct(T.control, 0)}). Travelers are counted in the group they were assigned to, whether or not a message reached them.</div>
+          <div className="tiny muted">Bookings per traveler, {fmt(T.treated)} messaged against {fmt(T.holdout)} held out ({pct(T.control, 0)}). Travelers are counted in the group they were assigned to, whether or not a message reached them.{T.weight > 1 ? ` Counts are scaled ×${T.weight} from ${fmt(T.simulated)} simulated travelers; intervals and checks use the simulated travelers.` : ''}</div>
         </> : <div className="callout warn"><AlertTriangle size={16} /><span>No holdout is set, so bookings cannot be separated from what would have happened anyway. Set a control group under Settings → Testing.</span></div>}
       </div>
       <div className="stack tight"><div className="row"><div className="sect-h">Daily trend</div><span className="spacer" /><span className="tiny muted"><span style={{ color: 'var(--primary)' }}>━</span> Entered <span style={{ color: 'var(--ok-ink)', marginLeft: 6 }}>┅</span> Bookings ×4, by entry day</span></div><LineChart series={T.series} /></div>
@@ -235,10 +234,10 @@ export function AnalyticsPanel() {
           <div className="stack tight" key={sp.nodeId}><div className="sect-h">Test: {n.data.label}</div>
             {sp.srm && !sp.srm.ok && <div className="callout err"><AlertCircle size={16} /><span><b>Sample ratio mismatch.</b> Travelers did not split as configured (p = {sp.srm.p.toExponential(1)}). Do not read the result below until the cause is found.</span></div>}
             <div className="variant-row h"><span>Path</span><span className="r">Entered</span><span className="r">Booked</span><span className="r">Vs {base.control ? 'control' : 'first'}</span></div>
-            {sp.arms.map(a => { const d = rateDiff(a.bookings, a.entered, base.bookings, base.entered); return (
-              <div className="variant-row" key={a.id}><span>{a.label}{a.rate === best && !a.control && a !== base && d.significant && d.diff > 0 && <span className="pill st-live" style={{ marginLeft: 6 }}>Ahead</span>}</span><span className="r">{fmt(a.entered)}</span><span className="r">{pct(a.rate, 2)}</span><span className={'r ' + (a === base ? 'muted' : d.diff >= 0 ? 'up' : 'down')}>{a === base ? '—' : `${d.diff >= 0 ? '+' : ''}${(d.diff * 100).toFixed(2)} pts`}</span></div>
+            {sp.arms.map(a => { const d = a.vsBase; return (
+              <div className="variant-row" key={a.id}><span>{a.label}{d && a.rate === best && !a.control && d.significant && d.diff > 0 && <span className="pill st-live" style={{ marginLeft: 6 }}>Ahead</span>}</span><span className="r">{fmt(a.entered)}</span><span className="r">{pct(a.rate, 2)}</span><span className={'r ' + (!d || !d.significant ? 'muted' : d.diff >= 0 ? 'up' : 'down')} title={d ? `95% interval ${(d.ci[0] * 100).toFixed(2)} to ${(d.ci[1] * 100).toFixed(2)} points` : undefined}>{!d ? '—' : `${d.diff >= 0 ? '+' : ''}${(d.diff * 100).toFixed(2)} pts`}</span></div>
             ); })}
-            <div className="tiny muted">{sp.srm ? (sp.srm.ok ? `Split check passed: travelers divided as configured (p = ${sp.srm.p.toFixed(2)}).` : '') : 'Traffic shifts toward the better path by design, so no fixed split is expected.'} Differences are in booking rate; a path is marked ahead only when its 95% interval excludes zero.</div>
+            <div className="tiny muted">{sp.srm ? (sp.srm.ok ? `Split check passed: travelers divided as configured (p = ${sp.srm.p.toFixed(2)}).` : '') : 'Traffic shifts toward the better path by design, so no fixed split is expected.'} Differences are in booking rate, greyed out while their 95% interval includes zero.</div>
           </div>
         );
       })}

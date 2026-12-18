@@ -14,7 +14,7 @@ export interface NodeStats {
   /** bookings attributed to this step: last message delivered before the booking (message steps), or travelers arriving already booked (goal steps) */
   converted?: number; revenue?: number; convRate?: number;
 }
-export interface SplitArm { id: string; label: string; control: boolean; entered: number; bookings: number; rate: number; expectedShare: number }
+export interface SplitArm { id: string; label: string; control: boolean; entered: number; bookings: number; rate: number; expectedShare: number; /** difference in booking rate against the control (or first) path, on simulated travelers */ vsBase: { diff: number; ci: [number, number]; significant: boolean } | null }
 export interface SplitReport {
   nodeId: string; arms: SplitArm[];
   /** sample ratio mismatch: is the observed split consistent with the intended one? null when the split has no fixed ratio (bandit) */
@@ -32,8 +32,10 @@ export interface Totals {
   lift: number; diff: number; ci: [number, number]; significant: boolean; confidence: number;
   incremental: number; incrementalCi: [number, number];
   series: { entered: number; converted: number }[];
-  /** each simulated traveler stands for this many */
+  /** each simulated traveler stands for this many (1 unless the audience is larger than MAX_SIMULATED) */
   weight: number;
+  /** travelers actually simulated; every statistical test and interval is computed on these, never on scaled counts */
+  simulated: number;
 }
 export interface Stats { byNode: Record<string, NodeStats>; edgeFlow: Record<string, number>; totals: Totals; splits: SplitReport[] }
 
@@ -46,7 +48,9 @@ const CHANNEL_RATES: Record<string, [number, number, number]> = { // delivered, 
   in_app: [1, 0.62, 0.11], web_push: [0.88, 0.06, 0.035], onsite: [1, 0.48, 0.04], content_card: [1, 0.33, 0.07],
 };
 /** How many simulated travelers at most; beyond this each one stands for several. Chosen by measurement, see docs/findings.md. */
-export const MAX_SIMULATED = 12000;
+export let MAX_SIMULATED = 100000;
+/** For measurements only. */
+export const setMaxSimulated = (n: number) => { MAX_SIMULATED = n; };
 
 /** Travelers entering through one trigger over `days`. */
 export function entryVolume(n: JNode, j: Journey, days: number): number {
@@ -227,13 +231,14 @@ export function computeStats(j: Journey, days: number): Stats {
     byNode[n.id] = st;
     if (kind[i] === K_SPLIT) {
       const labels = d.outputs(n.data.config);
-      const arms: SplitArm[] = outs[i].map((h, k) => ({ id: h, label: labels[k].label.split(' · ')[0], control: !!splitCtl[i][k], entered: branch[i][k] * W, bookings: armBook[i][k] * W, rate: branch[i][k] ? armBook[i][k] / branch[i][k] : 0, expectedShare: shares[i][k] }));
-      splits.push({ nodeId: n.id, arms, srm: fixedRatio[i] ? srmCheck(arms.map(a => a.entered), arms.map(a => a.expectedShare)) : null });
+      const bi = Math.max(0, splitCtl[i].findIndex(Boolean));
+      const arms: SplitArm[] = outs[i].map((h, k) => ({ id: h, label: labels[k].label.split(' · ')[0], control: !!splitCtl[i][k], entered: branch[i][k] * W, bookings: armBook[i][k] * W, rate: branch[i][k] ? armBook[i][k] / branch[i][k] : 0, expectedShare: shares[i][k], vsBase: k === bi ? null : rateDiff(armBook[i][k], branch[i][k], armBook[i][bi], branch[i][bi]) }));
+      splits.push({ nodeId: n.id, arms, srm: fixedRatio[i] ? srmCheck(Array.from(branch[i]), arms.map(a => a.expectedShare)) : null });
     }
   });
   const nT = treated * W, nH = holdout * W, bT = bookT * W, bH = bookH * W;
   const convRate = nT ? bT / nT : 0, controlRate = nH ? bH / nH : 0;
-  const rd = rateDiff(bT, nT, bH, nH);
+  const rd = rateDiff(bookT, treated, bookH, holdout); // on simulated travelers, not scaled counts
   const z = rd.ci[1] > rd.ci[0] ? Math.abs(rd.diff) / ((rd.ci[1] - rd.ci[0]) / 3.92) : 0;
   const totals: Totals = {
     entered: nT + nH, treated: nT, holdout: nH, control: controlPct,
@@ -243,7 +248,7 @@ export function computeStats(j: Journey, days: number): Stats {
     convRate, controlRate, lift: controlRate ? convRate / controlRate - 1 : 0, diff: rd.diff, ci: rd.ci, significant: rd.significant,
     confidence: nH ? Math.min(0.999, 1 - 2 * (1 - normCdf(z))) : 0,
     incremental: Math.round(rd.diff * nT), incrementalCi: [Math.round(rd.ci[0] * nT), Math.round(rd.ci[1] * nT)],
-    series: Array.from(sEntered, (e, d) => ({ entered: e * W, converted: sConv[d] * W })), weight: W,
+    series: Array.from(sEntered, (e, d) => ({ entered: e * W, converted: sConv[d] * W })), weight: W, simulated: treated + holdout,
   };
   return { byNode, edgeFlow, totals, splits };
 }
