@@ -49,7 +49,7 @@ kbd { font: 11px var(--mono); padding: 1px 5px; border-radius: 4px; border: 1px 
 .btn.lg { height: 40px; padding: 0 16px; font-size: 14px; }
 .btn.icon { width: 34px; padding: 0; justify-content: center; }
 .btn.icon.sm { width: 28px; }
-.btn.active { background: var(--primary-soft); border-color: transparent; color: var(--primary); }
+.btn.active { background: var(--primary-soft); border-color: transparent; color: var(--primary-2); }
 .btn svg { flex: none; }
 .input, .select, textarea.input { width: 100%; height: 34px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--border-2); background: var(--surface); color: var(--ink); font-size: 13.5px; transition: border-color .12s, box-shadow .12s; }
 textarea.input { height: auto; padding: 8px 10px; resize: vertical; line-height: 1.5; }
@@ -220,6 +220,7 @@ button.chip:hover { border-color: var(--border-2); }
 .react-flow__minimap-mask { fill: color-mix(in srgb, var(--canvas) 70%, transparent); }
 .react-flow__background { background: var(--canvas); }
 .react-flow__minimap { opacity: .92; }
+.has-banner .react-flow__minimap { margin-top: 64px; }
 .ctool { position: absolute; left: 14px; bottom: 14px; z-index: 5; display: flex; gap: 2px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 11px; box-shadow: var(--shadow); align-items: center; }
 .ctool .zoom { font-size: 12px; font-weight: 600; color: var(--muted); width: 46px; text-align: center; font-variant-numeric: tabular-nums; }
 .ctool .vsep { height: 20px; margin: 0 3px; }
@@ -232,7 +233,9 @@ button.chip:hover { border-color: var(--border-2); }
 .react-flow__node.selected .jn { border-color: var(--c); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 22%, transparent), var(--shadow); }
 .jn.err { border-color: color-mix(in srgb, var(--err) 70%, var(--border)); }
 .jn.disabled { opacity: .55; border-style: dashed; }
-.jn.dim { opacity: .28; }
+.jn.dim { box-shadow: none; background: var(--surface-3); border-style: dashed; }
+.jn.dim .jn-ic, .jn.dim .jn-out .ol { filter: grayscale(1); }
+.jn.dim .jn-f { background: transparent; }
 .jn.sim-on { border-color: var(--c); box-shadow: 0 0 0 5px color-mix(in srgb, var(--c) 28%, transparent), var(--shadow-lg); }
 .jn.sim-done { border-color: color-mix(in srgb, var(--c) 60%, var(--border)); }
 .jn-h { display: flex; align-items: center; gap: 10px; padding: 11px 12px 8px; }
@@ -315,7 +318,7 @@ button.issue:hover { border-color: var(--border-2); background: var(--hover); }
 .rule .rx { position: absolute; top: 6px; right: 6px; }
 .rule-src { display: flex; gap: 4px; flex-wrap: wrap; padding-right: 30px; }
 .rule-src button { border: 1px solid var(--border); background: var(--surface); border-radius: 99px; font-size: 11px; font-weight: 600; padding: 2px 8px; color: var(--muted); }
-.rule-src button[aria-pressed='true'] { background: var(--primary-soft); border-color: transparent; color: var(--primary); }
+.rule-src button[aria-pressed='true'] { background: var(--primary-soft); border-color: transparent; color: var(--primary-2); }
 .joiner { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; color: var(--muted); }
 .joiner::before, .joiner::after { content: ''; flex: 1; height: 1px; background: var(--border); }
 .branch-card { border: 1px solid var(--border); border-radius: 11px; padding: 10px; display: grid; gap: 8px; }
@@ -396,7 +399,7 @@ button.issue:hover { border-color: var(--border-2); background: var(--hover); }
 .cmdk input { width: 100%; border: 0; border-bottom: 1px solid var(--border); padding: 16px 18px; font-size: 16px; background: transparent; outline: none; }
 .cmdk-list { max-height: 420px; overflow: auto; padding: 6px; }
 .cmdk-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; font-size: 13.5px; cursor: pointer; width: 100%; border: 0; background: none; text-align: left; color: var(--ink); }
-.cmdk-item.on { background: var(--primary-soft); color: var(--primary); }
+.cmdk-item.on { background: var(--primary-soft); color: var(--primary-2); }
 .cmdk-item .g { margin-left: auto; font-size: 11.5px; color: var(--faint); }
 .cmdk-group { font-size: 11.5px; font-weight: 700; color: var(--muted); padding: 8px 12px 4px; }
 

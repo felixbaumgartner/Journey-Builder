@@ -1,8 +1,9 @@
-name: Deploy to GitHub Pages
+name: Check and deploy
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -11,7 +12,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -24,16 +25,26 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Property-based tests (engine, import repair, auto-arrange, templates)
+        run: npm test
       - run: npm run build
+      - name: Accessibility audit (axe-core, 10 app states, light and dark)
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:a11y
       - name: Add the feature guide at /features/
         run: |
           mkdir -p dist/features
           sed 's#https://claude.ai/artifact/QMqKfqJpKxtcLuCQKnAqZQ#../#g' features/index.html > dist/features/index.html
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
         with:
           path: dist
 
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     environment:

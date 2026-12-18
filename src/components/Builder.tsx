@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef } from 'react';
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import {
   ArrowLeft, Undo2, Redo2, ShieldCheck, MessagesSquare, History, Sparkles, Settings, Rocket, Share2, MoreHorizontal, Pause, Play, Square, CopyPlus, FolderOpen,
@@ -92,10 +92,10 @@ function TopBar({ issues, dirty }: { issues: Issue[]; dirty: boolean }) {
         <button className="btn icon ghost tip tip-b hide-xs" data-tip="Undo (Ctrl+Z)" aria-label="Undo" disabled={!st.past.length} onClick={st.undo}><Undo2 size={17} /></button>
         <button className="btn icon ghost tip tip-b hide-xs" data-tip="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled={!st.future.length} onClick={st.redo}><Redo2 size={17} /></button>
         <span className="vsep hide-sm" />
-        <button className={'btn ghost sm tip tip-b' + (st.panel === 'validation' ? ' active' : '')} data-tip="Journey checks" aria-label={`Journey checks: ${errs} errors`} onClick={() => st.set({ panel: st.panel === 'validation' ? null : 'validation' })} style={{ color: errs ? 'var(--err-ink)' : issues.length ? 'var(--warn-ink)' : 'var(--ok-ink)' }}>
+        <button className={'btn ghost sm tip tip-b' + (st.panel === 'validation' ? ' active' : '')} data-tip="Journey checks" aria-label={`${errs ? `${errs} error${errs > 1 ? 's' : ''}` : issues.length ? `${issues.length} warning${issues.length > 1 ? 's' : ''}` : 'Ready'} — journey checks`} onClick={() => st.set({ panel: st.panel === 'validation' ? null : 'validation' })} style={{ color: errs ? 'var(--err-ink)' : issues.length ? 'var(--warn-ink)' : 'var(--ok-ink)' }}>
           {errs ? <AlertCircle size={16} /> : <ShieldCheck size={16} />}<span className="hide-sm">{errs ? `${errs} error${errs > 1 ? 's' : ''}` : issues.length ? `${issues.length} warning${issues.length > 1 ? 's' : ''}` : 'Ready'}</span>
         </button>
-        <button className={'btn icon ghost tip tip-b' + (st.panel === 'comments' ? ' active' : '')} data-tip="Comments" aria-label={`Comments (${openComments})`} onClick={() => st.set({ panel: st.panel === 'comments' ? null : 'comments', focusNode: null })} style={{ position: 'relative' }}>
+        <button className={'btn icon ghost tip tip-b' + (st.panel === 'comments' ? ' active' : '')} data-tip="Comments" aria-label={openComments ? `${openComments} open comments` : 'Comments'} onClick={() => st.set({ panel: st.panel === 'comments' ? null : 'comments', focusNode: null })} style={{ position: 'relative' }}>
           <MessagesSquare size={17} />{openComments > 0 && <span className="jn-badge c" style={{ position: 'absolute', top: -2, right: -4, height: 16, minWidth: 16, fontSize: 10 }}>{openComments}</span>}
         </button>
         <button className={'btn icon ghost tip tip-b hide-sm' + (st.panel === 'versions' ? ' active' : '')} data-tip="Version history" aria-label="Version history" onClick={() => st.set({ panel: st.panel === 'versions' ? null : 'versions' })}><History size={17} /></button>
@@ -126,7 +126,7 @@ function TopBar({ issues, dirty }: { issues: Issue[]; dirty: boolean }) {
         <div className="avatars hide-md" style={{ margin: '0 4px' }} title="Collaborators">{TEAM.slice(0, 3).map(t => <span className="avatar" key={t.id} style={{ background: t.color }} title={t.name}>{t.initials}</span>)}</div>
         <button className="btn icon ghost tip tip-b hide-md" data-tip="Share" aria-label="Share" onClick={() => st.set({ shareOpen: true })}><Share2 size={17} /></button>
         <button className="btn icon ghost tip tip-b hide-xs" data-tip="Journey settings" aria-label="Journey settings" onClick={() => st.set({ settingsOpen: true })}><Settings size={17} /></button>
-        <button className="btn primary" onClick={() => st.set({ publishOpen: true })} disabled={(live && !dirty) || j.status === 'archived'} title={live && !dirty ? 'No unpublished changes' : ''} aria-label={live ? 'Publish changes' : 'Publish'}>
+        <button className="btn primary" onClick={() => st.set({ publishOpen: true })} disabled={(live && !dirty) || j.status === 'archived'} title={live && !dirty ? 'No unpublished changes' : ''} aria-label={live ? 'Publish changes' : j.status === 'in_review' ? 'Review & publish' : j.status === 'stopped' ? 'Republish' : 'Publish'}>
           <Rocket size={15} /><span className="hide-sm">{live ? 'Publish changes' : j.status === 'in_review' ? 'Review & publish' : j.status === 'stopped' ? 'Republish' : 'Publish'}</span>
         </button>
       </div>
@@ -136,7 +136,10 @@ function TopBar({ issues, dirty }: { issues: Issue[]; dirty: boolean }) {
 
 function Inner() {
   const st = useStore(); const j = st.cur()!;
-  const key = useDataKey(j.nodes, [j.edges, j.settings]);
+  const liveKey = useDataKey(j.nodes, [j.edges, j.settings]);
+  const deferredKey = useDeferredValue(liveKey);
+  // Validation, reach estimates and analytics recompute in a deferred render, so typing and dragging stay responsive on large journeys.
+  const key = deferredKey;
   const issues = useMemo(() => validateJourney(j), [key]);
   const issuesBy = useMemo(() => { const m: Record<string, Issue[]> = {}; issues.forEach(i => { if (i.nodeId) (m[i.nodeId] ||= []).push(i); }); return m; }, [issues]);
   const est = useMemo(() => { const s = computeStats(j, 30); const o: Record<string, number> = {}; Object.entries(s.byNode).forEach(([k, v]) => (o[k] = v.entered)); return o; }, [key]);
@@ -176,7 +179,7 @@ function Inner() {
       {!st.smallDismissed && <div className="smallnote" role="note">Journey Studio works best on a screen at least 1024px wide.<button className="btn sm ghost" onClick={() => st.set({ smallDismissed: true })}>Dismiss</button></div>}
       <div className="builder" style={{ gridTemplateColumns: `${st.mode === 'build' ? 'auto' : ''} 1fr auto` }}>
         {st.mode === 'build' && <Palette readOnly={false} />}
-        <div style={{ position: 'relative', minWidth: 0, minHeight: 0, display: 'grid' }}>
+        <div className={dirty || (st.mode === 'test' && !st.simSteps.length) ? 'has-banner' : undefined} style={{ position: 'relative', minWidth: 0, minHeight: 0, display: 'grid' }}>
           {dirty && (
             <div className="draftbar" role="status"><span>Editing a draft — <b>v{j.liveVersion}</b> keeps running until you publish</span>
               {liveV && <button className="btn sm ghost" onClick={() => st.set({ confirm: { title: 'Discard draft changes?', body: `Your edits since v${j.liveVersion} will be replaced with the live version.`, ok: 'Discard changes', danger: true, fn: () => { st.push(); st.patchJourney({ nodes: structuredClone(liveV.snapshot.nodes), edges: structuredClone(liveV.snapshot.edges), settings: structuredClone(liveV.snapshot.settings) }); st.log(`Discarded draft changes (back to v${liveV.number})`); st.toast('Draft discarded — back to the live version', 'info', { label: 'Undo', fn: () => st.undo() }); } } })}>Discard</button>}

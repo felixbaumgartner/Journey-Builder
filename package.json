@@ -1,13 +1,14 @@
 {
   "name": "journey-builder",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Journey Studio \u2014 a customer journey builder for online travel",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "vitest run",
+    "test:a11y": "node scripts/a11y-audit.cjs",
+    "test:perf": "node scripts/perf.cjs"
   },
   "keywords": [],
   "author": "",
@@ -24,8 +25,12 @@
     "@types/react": "^18.3.33",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^4.7.0",
+    "axe-core": "^4.14.1",
+    "fast-check": "^3.23.2",
+    "playwright": "1.63.0",
     "typescript": "^7.0.2",
     "vite": "^5.4.21",
-    "vite-plugin-singlefile": "^2.3.4"
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^2.1.9"
   }
 }

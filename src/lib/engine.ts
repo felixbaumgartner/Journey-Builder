@@ -109,7 +109,7 @@ export function computeStats(j: Journey, days: number): { byNode: Record<string,
     if (d.isChannel) {
       const [dl, op, cl] = CHANNEL_RATES[n.data.kind] || [0.95, 0.3, 0.05];
       const reach = 0.86 + R() * 0.1; const sent = Math.round(inp * reach);
-      st.sent = sent; st.delivered = Math.round(sent * dl); st.opened = Math.round(st.delivered * op * (0.9 + R() * 0.25)); st.clicked = Math.round(st.delivered * cl * (0.85 + R() * 0.35));
+      st.sent = sent; st.delivered = Math.round(sent * dl); st.opened = Math.min(st.delivered, Math.round(st.delivered * op * (0.9 + R() * 0.25))); st.clicked = Math.round(st.delivered * cl * (0.85 + R() * 0.35));
       st.clicked = Math.min(st.clicked, Math.round(st.opened * 0.8)); st.bounced = sent - st.delivered; st.unsub = Math.round(st.delivered * (c.messageType === 'transactional' ? 0.0002 : 0.0019) * (0.8 + R() * 0.4));
       st.converted = Math.round(st.delivered * (c.messageType === 'transactional' ? 0.012 : 0.026 + R() * 0.03)); st.revenue = Math.round(st.converted * (380 + R() * 260));
       totalConv += st.converted; totalRev += st.revenue; totalSent += sent;
@@ -123,10 +123,19 @@ export function computeStats(j: Journey, days: number): { byNode: Record<string,
     if (n.data.kind === 'delay') pass = Math.round(inp * (0.9 - R() * 0.05));
     if (n.data.kind === 'goal' && c.exit) pass = 0;
     st.branch = {};
+    // Split whole travelers between paths with the largest-remainder method, so the paths never add up to more than entered.
+    const sumShares = shares.reduce((a, b) => a + (b > 0 ? b : 0), 0);
+    const norm = sumShares > 1 ? 1 / sumShares : 1;
+    const raw = outs.map((_, i) => Math.max(0, Math.min(pass, inp) * Math.max(0, shares[i] ?? 0) * norm * (n.data.kind === 'wait_event' ? 0.95 : 1)));
+    const amts = raw.map(Math.floor);
+    let left = Math.min(Math.max(0, inp - st.current), Math.round(raw.reduce((a, b) => a + b, 0))) - amts.reduce((a, b) => a + b, 0);
+    raw.map((v, i) => [v - Math.floor(v), i] as const).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { amts[i]++; left--; } });
+    while (left < 0) { const i = amts.indexOf(Math.max(...amts)); if (i < 0 || amts[i] <= 0) break; amts[i]--; left++; }
     outs.forEach((o, i) => {
-      const amt = Math.round(pass * (shares[i] ?? 0) * (n.data.kind === 'wait_event' ? 0.95 : 1));
+      const amt = amts[i];
       st.branch![o.id] = amt;
-      j.edges.filter(e => e.source === id && (e.sourceHandle || 'next') === o.id).forEach(e => { edgeFlow[e.id] = amt; inflow.set(e.target, (inflow.get(e.target) || 0) + amt); });
+      // an output carries its travelers down one connection only (the editor allows one per output)
+      j.edges.filter(e => e.source === id && (e.sourceHandle || 'next') === o.id).forEach((e, k) => { const f = k === 0 ? amt : 0; edgeFlow[e.id] = f; inflow.set(e.target, (inflow.get(e.target) || 0) + f); });
     });
     st.exited = Math.max(0, inp - Object.values(st.branch).reduce((a, b) => a + b, 0) - st.current);
     st.convRate = st.converted && st.delivered ? st.converted / st.delivered : st.converted && inp ? st.converted / inp : undefined;
