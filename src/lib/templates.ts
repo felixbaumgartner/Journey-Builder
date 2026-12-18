@@ -281,11 +281,9 @@ export function journeyFromTemplate(t: Template, name?: string, status: Journey[
   };
 }
 
+/** A new journey starts empty: the canvas asks how travelers enter (measured against a pre-placed Event trigger, see docs/findings.md). */
 export function blankJourney(): Journey {
-  const g = new G();
-  const now = Date.now();
-  g.add('trigger_event', {}, 'Event trigger');
-  const { nodes } = g.out();
+  const now = Date.now(); const nodes: JNode[] = [];
   return { id: uid('j'), name: 'Untitled journey', description: '', status: 'draft', tags: [], folder: 'Unsorted', owner: 'u1', createdAt: now, updatedAt: now, nodes, edges: [], settings: defaultSettings(), versions: [], comments: [], activity: [{ at: now, who: 'You', what: 'Created journey' }], seed: Math.floor(Math.random() * 1000) };
 }
 

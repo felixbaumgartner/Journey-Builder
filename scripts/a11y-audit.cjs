@@ -8,6 +8,7 @@ const URL = 'file://' + path.resolve(__dirname, '../dist/index.html');
 const STATES = [
   ['home', async p => { await p.click('[aria-label="Back to all journeys"]'); }],
   ['templates dialog', async p => { await p.click('[aria-label="Back to all journeys"]'); await p.click('button:has-text("New journey")'); }],
+  ['blank journey (entry picker)', async p => { await p.click('[aria-label="Back to all journeys"]'); await p.click('button:has-text("Blank journey")'); await p.waitForSelector('.entry-picker'); }],
   ['builder', async () => {}],
   ['inspector (if/else)', async p => { await p.click('[data-testid="node-condition"] >> nth=0'); }],
   ['composer (push)', async p => { await p.click('[data-testid="node-push"] >> nth=0'); await p.waitForTimeout(500); await p.click('aside.inspector button:has-text("Edit message content")'); }],
@@ -37,7 +38,7 @@ const STATES = [
   for (const theme of ['light', 'dark']) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: theme, reducedMotion: 'reduce' });
     await page.goto(URL); await page.waitForSelector('.react-flow__node'); await page.waitForTimeout(300);
-    await page.click('[aria-label="Back to all journeys"]'); await page.click('button:has-text("Blank journey")'); await page.waitForSelector('.react-flow__node'); await page.waitForTimeout(300);
+    await page.click('[aria-label="Back to all journeys"]'); await page.click('button:has-text("Blank journey")'); await page.waitForSelector('.entry-picker'); await page.waitForTimeout(300);
     await page.addScriptTag({ path: AXE });
     const kinds = await page.$$eval('[data-testid^="palette-"]', els => els.map(e => e.dataset.testid.slice(8)));
     const audit = async (name, selector) => {

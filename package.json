@@ -1,14 +1,15 @@
 {
   "name": "journey-builder",
   "version": "1.0.0",
-  "description": "Journey Studio — a customer journey builder for online travel",
+  "description": "Journey Studio \u2014 a customer journey builder for online travel",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:a11y": "node scripts/a11y-audit.cjs",
-    "test:perf": "node scripts/perf.cjs"
+    "test:perf": "node scripts/perf.cjs",
+    "test:tasks": "node scripts/tasks.cjs"
   },
   "keywords": [],
   "author": "",

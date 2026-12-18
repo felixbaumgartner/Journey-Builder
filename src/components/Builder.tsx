@@ -71,6 +71,9 @@ function Keys() {
 function TopBar({ issues, dirty }: { issues: Issue[]; dirty: boolean }) {
   const st = useStore(); const j = st.cur()!;
   const errs = issues.filter(i => i.level === 'error').length;
+  // An empty journey has nothing wrong with it yet: say so plainly instead of opening with an error count.
+  const empty = j.nodes.length === 0;
+  const checkLabel = empty ? 'No steps yet' : errs ? `${errs} error${errs > 1 ? 's' : ''}` : issues.length ? `${issues.length} warning${issues.length > 1 ? 's' : ''}` : 'Ready';
   const openComments = j.comments.filter(c => !c.resolved).length;
   const live = ['live', 'paused', 'scheduled'].includes(j.status);
   return (
@@ -92,8 +95,8 @@ function TopBar({ issues, dirty }: { issues: Issue[]; dirty: boolean }) {
         <button className="btn icon ghost tip tip-b hide-xs" data-tip="Undo (Ctrl+Z)" aria-label="Undo" disabled={!st.past.length} onClick={st.undo}><Undo2 size={17} /></button>
         <button className="btn icon ghost tip tip-b hide-xs" data-tip="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled={!st.future.length} onClick={st.redo}><Redo2 size={17} /></button>
         <span className="vsep hide-sm" />
-        <button className={'btn ghost sm tip tip-b' + (st.panel === 'validation' ? ' active' : '')} data-tip="Journey checks" aria-label={`${errs ? `${errs} error${errs > 1 ? 's' : ''}` : issues.length ? `${issues.length} warning${issues.length > 1 ? 's' : ''}` : 'Ready'} — journey checks`} onClick={() => st.set({ panel: st.panel === 'validation' ? null : 'validation' })} style={{ color: errs ? 'var(--err-ink)' : issues.length ? 'var(--warn-ink)' : 'var(--ok-ink)' }}>
-          {errs ? <AlertCircle size={16} /> : <ShieldCheck size={16} />}<span className="hide-sm">{errs ? `${errs} error${errs > 1 ? 's' : ''}` : issues.length ? `${issues.length} warning${issues.length > 1 ? 's' : ''}` : 'Ready'}</span>
+        <button className={'btn ghost sm tip tip-b' + (st.panel === 'validation' ? ' active' : '')} data-tip="Journey checks" data-errors={empty ? 0 : errs} aria-label={`${checkLabel} — journey checks`} onClick={() => st.set({ panel: st.panel === 'validation' ? null : 'validation' })} style={{ color: empty ? 'var(--ink-2)' : errs ? 'var(--err-ink)' : issues.length ? 'var(--warn-ink)' : 'var(--ok-ink)' }}>
+          {errs && !empty ? <AlertCircle size={16} /> : <ShieldCheck size={16} />}<span className="hide-sm">{checkLabel}</span>
         </button>
         <button className={'btn icon ghost tip tip-b' + (st.panel === 'comments' ? ' active' : '')} data-tip="Comments" aria-label={openComments ? `${openComments} open comments` : 'Comments'} onClick={() => st.set({ panel: st.panel === 'comments' ? null : 'comments', focusNode: null })} style={{ position: 'relative' }}>
           <MessagesSquare size={17} />{openComments > 0 && <span className="jn-badge c" style={{ position: 'absolute', top: -2, right: -4, height: 16, minWidth: 16, fontSize: 10 }}>{openComments}</span>}

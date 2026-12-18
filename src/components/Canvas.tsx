@@ -14,6 +14,14 @@ import { fmt, pct, money } from '../lib/data';
 import type { NodeStats } from '../lib/engine';
 import { nodeWidth } from '../lib/layout';
 
+const ENTRY_EXAMPLES: Record<string, string> = {
+  trigger_event: 'When a traveler does something, e.g. abandons checkout',
+  trigger_segment: 'Everyone in a segment, once or on a schedule, e.g. lapsed travelers every Tuesday',
+  trigger_date: 'Relative to a date, e.g. 7 days before check-in or on a birthday',
+  trigger_audience_change: 'When someone joins or leaves a segment, e.g. reaches Level 2',
+  trigger_geo: 'On arrival somewhere, e.g. landing at the destination airport',
+  trigger_api: 'From your own systems, e.g. a failed payment',
+};
 /** Above this many steps only on-screen steps are mounted (measured: 3× faster typing and dragging at 500 steps). */
 export const VIRTUALIZE_ABOVE = 100;
 export interface Ctx {
@@ -337,6 +345,20 @@ export function Canvas({ ctx }: { ctx: Ctx }) {
         </ReactFlow>
       </CanvasCtx.Provider>
 
+      {ctx.mode === 'build' && !readOnly && !j.nodes.some(n => n.type === 'journey') && (
+        <div className="entry-picker" role="dialog" aria-label="Choose how travelers enter">
+          <h2>How do travelers enter this journey?</h2>
+          <p className="muted small">Pick a starting point. You can add more entry points later.</p>
+          <div className="entry-grid">
+            {NODE_DEFS.filter(d => d.isEntry).map(d => { const Icon = d.icon; return (
+              <button key={d.kind} onClick={() => { const r = wrap.current!.getBoundingClientRect(); const p = rf.screenToFlowPosition({ x: r.left + r.width / 2, y: r.top + 120 }); st.addNode(d.kind, { pos: { x: p.x - 140, y: p.y } }); }}>
+                <span className="pi" style={{ background: 'color-mix(in srgb, #0e9f6e 13%, var(--surface))', color: '#0e9f6e' }}><Icon size={18} /></span>
+                <span><b>{d.label}</b><span>{ENTRY_EXAMPLES[d.kind]}</span></span>
+              </button>
+            ); })}
+          </div>
+        </div>
+      )}
       <div className="ctool" role="toolbar" aria-label="Canvas tools">
         <button className="btn icon sm ghost tip" data-tip="Zoom out" aria-label="Zoom out" onClick={() => rf.zoomOut({ duration: 200 })}><Minus size={16} /></button>
         <span className="zoom" aria-live="polite">{Math.round(zoom * 100)}%</span>

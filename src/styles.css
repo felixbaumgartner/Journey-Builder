@@ -551,3 +551,14 @@ button.issue:hover { border-color: var(--border-2); background: var(--hover); }
   .tbl .hide-md { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* entry-type picker on an empty canvas */
+.entry-picker { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; width: min(640px, calc(100% - 32px)); background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-lg); padding: 22px; display: grid; gap: 10px; }
+.entry-picker h2 { font-size: 18px; }
+.entry-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.entry-grid button { display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); }
+.entry-grid button:hover { border-color: var(--primary); background: var(--primary-soft); }
+.entry-grid button .pi { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+.entry-grid button b { display: block; font-size: 14px; font-weight: 650; }
+.entry-grid button span span { font-size: 12.5px; color: var(--muted); line-height: 1.4; display: block; }
+@media (max-width: 640px) { .entry-grid { grid-template-columns: 1fr; } }
