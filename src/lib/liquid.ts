@@ -23,9 +23,16 @@ export function renderStrict(template: string, context: Record<string, any>): Re
 
 export interface TokenReport { syntaxError?: string; /** dotted paths of every field the template reads from outside itself, e.g. "event.city" */ fields: string[] }
 /** Parse a template and list the fields it reads. Loop variables and assigns are not reported. */
+const NO_FIELDS: TokenReport = { fields: [] };
+// The checks run on every edit and almost every template is unchanged between two edits, so parse each distinct text once.
+const analysed = new Map<string, TokenReport>();
 export function analyse(template: string): TokenReport {
-  if (!template || template.indexOf('{') < 0) return { fields: [] };
-  try { return { fields: engine.globalFullVariablesSync(engine.parse(template)).map(String) }; } catch (e: any) { return { syntaxError: tidy(e?.message), fields: [] }; }
+  if (!template || template.indexOf('{') < 0) return NO_FIELDS;
+  const hit = analysed.get(template); if (hit) return hit;
+  let r: TokenReport;
+  try { r = { fields: engine.globalFullVariablesSync(engine.parse(template)).map(String) }; } catch (e: any) { r = { syntaxError: tidy(e?.message), fields: [] }; }
+  if (analysed.size > 5000) analysed.clear();
+  analysed.set(template, r); return r;
 }
 /** Does the template give this field a fallback with the default filter? */
 export const hasDefault = (template: string, field: string) => new RegExp(`\\{\\{-?\\s*${field.replace(/\./g, '\\.')}\\s*\\|[^}]*\\bdefault\\s*:`).test(template);

@@ -15,10 +15,11 @@ export function validateJourney(j: Journey): Issue[] {
   const entries = flow.filter(n => defOf(n.data.kind)?.isEntry);
   if (!entries.length) issues.push({ level: 'error', msg: 'Journey has no entry trigger', area: 'Structure' });
   const incoming = new Map<string, number>();
-  j.edges.forEach(e => incoming.set(e.target, (incoming.get(e.target) || 0) + 1));
+  const outgoing = new Map<string, JEdge[]>(); const byId = new Map(flow.map(n => [n.id, n]));
+  j.edges.forEach(e => { incoming.set(e.target, (incoming.get(e.target) || 0) + 1); const l = outgoing.get(e.source); if (l) l.push(e); else outgoing.set(e.source, [e]); });
   // reachability
   const reach = new Set<string>(); const stack = entries.map(e => e.id);
-  while (stack.length) { const id = stack.pop()!; if (reach.has(id)) continue; reach.add(id); j.edges.filter(e => e.source === id).forEach(e => stack.push(e.target)); const n = flow.find(x => x.id === id); if (n?.data.kind === 'jump' && n.data.config.target) stack.push(n.data.config.target); }
+  while (stack.length) { const id = stack.pop()!; if (reach.has(id)) continue; reach.add(id); (outgoing.get(id) || []).forEach(e => stack.push(e.target)); const n = byId.get(id); if (n?.data.kind === 'jump' && n.data.config.target) stack.push(n.data.config.target); }
   for (const n of flow) {
     const d = defOf(n.data.kind); if (!d) continue;
     if (n.data.disabled) continue;
@@ -26,9 +27,9 @@ export function validateJourney(j: Journey): Issue[] {
     if (d.isEntry && incoming.get(n.id)) issues.push({ nodeId: n.id, level: 'error', msg: 'Entry triggers cannot have incoming connections', area: n.data.label });
     if (!d.isEntry && !reach.has(n.id)) issues.push({ nodeId: n.id, level: 'error', msg: 'Step is not connected to an entry trigger', area: n.data.label });
     const outs = d.outputs(n.data.config);
-    const unconnected = outs.filter(o => !j.edges.some(e => e.source === n.id && (e.sourceHandle || 'next') === o.id));
+    const unconnected = outs.filter(o => !(outgoing.get(n.id) || []).some(e => (e.sourceHandle || 'next') === o.id));
     if (unconnected.length && outs.length) issues.push({ nodeId: n.id, level: 'warning', msg: `${unconnected.map(o => `“${o.label.split(' · ')[0]}”`).join(', ')} path${unconnected.length > 1 ? 's end' : ' ends'} here — travelers exit silently`, area: n.data.label });
-    if (n.data.kind === 'jump' && n.data.config.target && !flow.some(x => x.id === n.data.config.target)) issues.push({ nodeId: n.id, level: 'error', msg: 'Jump target was deleted', area: n.data.label });
+    if (n.data.kind === 'jump' && n.data.config.target && !byId.has(n.data.config.target)) issues.push({ nodeId: n.id, level: 'error', msg: 'Jump target was deleted', area: n.data.label });
     if (d.isChannel && n.data.config.messageType === 'marketing' && j.settings.localization.locales.length > 1) {
       const missing = j.settings.localization.locales.filter(l => !(n.data.config.locales || []).includes(l));
       if (missing.length) issues.push({ nodeId: n.id, level: 'warning', msg: `Missing translations: ${missing.join(', ').toUpperCase()} (falls back to ${j.settings.localization.defaultLocale.toUpperCase()})`, area: n.data.label });
@@ -346,6 +347,12 @@ function upstream(id: string, j: Journey): Set<string> {
 /** Fields that some travelers do not have: read from the test travelers, the sample of the population the editor has. */
 const sometimesMissing = (field: string) => { const root = field.split(/[.[]/)[0]; const sys = SYSTEM_FIELDS.find(f => f.key === root); return sys ? !sys.always : TEST_PROFILES.some(p => p.attrs[root] === undefined || p.attrs[root] === null || p.attrs[root] === ''); };
 
+const entriesCache = new WeakMap<JNode[], { triggers: JNode[]; evTriggers: JNode[] }>();
+function entriesOf(flow: JNode[]) {
+  let e = entriesCache.get(flow);
+  if (!e) { const triggers = flow.filter(x => defOf(x.data.kind)?.isEntry); e = { triggers, evTriggers: triggers.filter(x => x.data.kind === 'trigger_event' && x.data.config.event) }; entriesCache.set(flow, e); }
+  return e;
+}
 function planIssues(n: JNode, j: Journey, flow: JNode[]): { level: 'error' | 'warning'; msg: string }[] {
   const out: { level: 'error' | 'warning'; msg: string }[] = []; const c = n.data.config; const k = n.data.kind;
   const propCheck = (event: string, filters: any[] | undefined) => { for (const f of filters || []) if (!eventDef(event)?.props.some(p => p.key === f.prop)) out.push({ level: 'error', msg: `“${f.prop}” is not a property of ${eventLabel(event)} in the tracking plan` }); };
@@ -363,8 +370,10 @@ function planIssues(n: JNode, j: Journey, flow: JNode[]): { level: 'error' | 'wa
   rules(c.rules); rules(c.filters); for (const b of c.branches || []) rules(b.rules);
 
   if (defOf(k)?.isChannel) {
-    const triggers = flow.filter(x => defOf(x.data.kind)?.isEntry); const evTriggers = triggers.filter(x => x.data.kind === 'trigger_event' && x.data.config.event);
-    const up = upstream(n.id, j); const provided = new Set(flow.filter(x => up.has(x.id) && !x.data.disabled).flatMap(provides));
+    const { triggers, evTriggers } = entriesOf(flow);
+    // Walking back through the journey is the costly part, and only a {{context.…}} field needs it.
+    let prov: Set<string> | null = null;
+    const provided = { has: (key: string) => { if (!prov) { const up = upstream(n.id, j); prov = new Set(flow.filter(x => up.has(x.id) && !x.data.disabled).flatMap(provides)); } return prov.has(key); } };
     const said = new Set<string>(); const say = (level: 'error' | 'warning', msg: string) => { if (!said.has(msg)) { said.add(msg); out.push({ level, msg }); } };
     for (const loc of c.locales?.length ? c.locales : ['en']) for (const { text } of messageTexts(c.content?.[loc])) {
       const r = analyse(text); if (r.syntaxError) continue;
