@@ -217,13 +217,16 @@ export function simulate(j: Journey, p: TestProfile, entryId?: string): SimStep[
   const history = [...p.events];
   let t = 0; let cur: JNode | undefined = entry; let guard = 0; const loops = new Map<string, number>();
   const next = (n: JNode, handle = 'next') => { const e = j.edges.find(e => e.source === n.id && (e.sourceHandle || 'next') === handle); return e ? flow.find(x => x.id === e.target) : undefined; };
-  const exitCrit = j.settings.exitCriteria.events;
+  // Exit criteria: the journey's exit events, plus the goal event when "exit travelers when they convert" is on.
+  const exitKeys = new Set<string>([...j.settings.exitCriteria.events, ...(j.settings.goal.exitOnGoal && j.settings.goal.event ? [j.settings.goal.event] : [])]);
+  const exitHit = (upTo: number) => history.filter(e => exitKeys.has(e.key) && e.at > 0 && e.at <= upTo).sort((a, b) => a.at - b.at)[0];
   while (cur && guard++ < 60) {
     const n: JNode = cur; const c = n.data.config; const d = defOf(n.data.kind)!;
     const base = { nodeId: n.id, label: n.data.label, kind: n.data.kind, t };
     // exit criteria
-    const hit = history.find(e => exitCrit.includes(e.key) && e.at <= t && e.at > 0);
-    if (hit && !d.isEntry) { steps.push({ ...base, detail: `Exit criteria met: ${eventLabel(hit.key)}`, tone: 'exit', outcome: 'Exited' }); break; }
+    // A goal step may still record the conversion; every other step is skipped once the criteria are met.
+    const hit = exitHit(t);
+    if (hit && !d.isEntry && n.data.kind !== 'goal') { steps.push({ ...base, detail: `Exit criteria met: ${eventLabel(hit.key)}`, tone: 'exit', outcome: 'Exited' }); break; }
     if (n.data.disabled) { steps.push({ ...base, detail: 'Step disabled — skipped', tone: 'warn' }); cur = next(n); continue; }
     if (d.isEntry) {
       const ok = n.data.kind === 'trigger_segment' ? p.segments.includes(c.segment) : true;
@@ -245,6 +248,9 @@ export function simulate(j: Journey, p: TestProfile, entryId?: string): SimStep[
       if (c.sto) { t += 3; note = ' · send-time optimised (+3h)'; }
       const hr = (9 + t) % 24;
       if (j.settings.delivery.quietHours && c.messageType !== 'transactional' && (hr >= 21 || hr < 8)) { note += ' · held for quiet hours'; t += hr >= 21 ? 24 - hr + 8 : 8 - hr; }
+      // Re-check at the actual send time: a message held for smart send time or quiet hours must not go out after an exit.
+      const late = exitHit(t);
+      if (late) { steps.push({ ...base, t: Math.max(base.t, late.at), detail: `Not sent — exit criteria met while the message was held: ${eventLabel(late.key)}`, tone: 'exit', outcome: 'Exited' }); cur = undefined; break; }
       const locale = (c.locales || []).includes(p.attrs.language) ? p.attrs.language : j.settings.localization.defaultLocale;
       steps.push({ ...base, t, detail: `Sent in ${locale.toUpperCase()}${note}`, tone: 'msg', outcome: 'Delivered' });
       cur = next(n); continue;
@@ -253,11 +259,15 @@ export function simulate(j: Journey, p: TestProfile, entryId?: string): SimStep[
       case 'delay': {
         let h = c.mode === 'duration' ? durH(c.amount, c.unit) : c.mode === 'until_attr' ? 72 : 14;
         if (c.intelligent) h += 2;
+        const during = exitHit(t + h);
+        if (during) { t = Math.max(t, during.at); steps.push({ ...base, t, detail: `Exit criteria met while waiting: ${eventLabel(during.key)}`, tone: 'exit', outcome: 'Exited' }); cur = undefined; break; }
         t += h; steps.push({ ...base, t, detail: c.mode === 'duration' ? `Waited ${c.amount} ${c.amount === 1 ? c.unit.replace(/s$/, '') : c.unit}` : d.summary(c)[0], tone: 'wait' }); cur = next(n); break;
       }
       case 'wait_event': {
         const limit = t + durH(c.timeout, c.unit);
         const ev = history.find(e => e.key === c.event && e.at > t && e.at <= limit) || history.find(e => e.key === c.event && e.at <= t && e.at > 0 && false);
+        const during = exitHit(ev ? ev.at : limit);
+        if (during && (!ev || during.at < ev.at)) { t = Math.max(t, during.at); steps.push({ ...base, t, detail: `Exit criteria met while waiting: ${eventLabel(during.key)}`, tone: 'exit', outcome: 'Exited' }); cur = undefined; break; }
         if (ev) { t = ev.at; steps.push({ ...base, t, detail: `“${eventLabel(c.event)}” happened`, tone: 'branch', outcome: 'Event happened' }); cur = next(n, 'yes'); }
         else { t = limit; steps.push({ ...base, t, detail: `No “${eventLabel(c.event)}” within ${c.timeout} ${c.timeout === 1 ? c.unit.replace(/s$/, '') : c.unit}`, tone: 'branch', outcome: 'Timed out' }); cur = next(n, 'timeout'); }
         break;
@@ -282,8 +292,10 @@ export function simulate(j: Journey, p: TestProfile, entryId?: string): SimStep[
       }
       case 'goal': {
         const ok = history.some(e => e.key === c.event && e.at <= t + 1);
-        steps.push({ ...base, detail: ok ? `Goal “${c.name}” reached` : `Passed goal checkpoint`, tone: ok ? 'ok' : 'branch', outcome: ok && c.exit ? 'Converted · exited' : 'Continue' });
-        cur = ok && c.exit ? undefined : next(n); break;
+        const leave = (ok && c.exit) || !!exitHit(t);
+        steps.push({ ...base, detail: ok ? `Goal “${c.name}” reached` : `Passed goal checkpoint`, tone: ok ? 'ok' : 'branch', outcome: leave ? (ok ? 'Converted · exited' : 'Exited') : 'Continue' });
+        if (leave) { if (!ok) steps[steps.length - 1].tone = 'exit'; cur = undefined; if (ok) steps.push({ nodeId: n.id, label: 'Exit', kind: 'end', t, detail: 'Converted — no further messages', tone: 'exit', outcome: 'Exited' }); break; }
+        cur = next(n); break;
       }
       case 'jump': {
         const k = (loops.get(n.id) || 0) + 1; loops.set(n.id, k);
