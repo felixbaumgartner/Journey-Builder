@@ -6,6 +6,7 @@ import {
 import type { Category, Output, Issue, RuleGroup, Rule } from './types';
 import { isGroup } from './types';
 import { attrLabel, eventLabel, segName, EVENTS, PREDICTIVE, SEGMENTS, fmt } from './data';
+import { analyse, fieldKind, messageTexts } from './liquid';
 
 export const CATEGORIES: { id: Category; label: string; color: string; desc: string }[] = [
   { id: 'entry', label: 'Entry triggers', color: '#0e9f6e', desc: 'How travelers enter the journey' },
@@ -68,8 +69,8 @@ export function defaultContent(kind: string, ctx = 'generic') {
   const promos: Record<string, any> = {
     abandon: { subject: 'Still thinking about {{event.property_name | default: "your stay"}}?', pre: 'Your dates are still available — for now.', head: 'Your room is waiting, {{first_name | default: "traveler"}}', body: 'Rooms at {{event.property_name}} in {{event.city}} are selling fast for your dates. Pick up right where you left off — your details are saved.', cta: 'Complete my booking', push: 'Your Lisbon stay is almost booked 🧳', sms: '{{first_name}}, your stay at {{event.property_name}} is still available. Finish booking: {{short_link}} Reply STOP to opt out' },
     price: { subject: 'Price drop: {{event.property_name}} is now {{event.drop_pct}}% cheaper', pre: 'A place on your wishlist just got cheaper.', head: 'Good news — prices just dropped', body: '{{event.property_name}} in {{event.city}} is now {{event.new_price | money}} per night. Lock in this price with free cancellation on most rooms.', cta: 'See the new price', push: '{{event.property_name}} just dropped {{event.drop_pct}}%', sms: 'Price drop! {{event.property_name}} now {{event.new_price | money}}/night. {{short_link}} STOP to opt out' },
-    pretrip: { subject: 'Your {{next_trip_city}} trip is coming up', pre: 'Everything you need before check-in.', head: '{{next_trip_city}} in {{days_until_check_in}} days', body: 'Check-in is on {{next_check_in_date | date: "%a %d %b"}}. Book an airport taxi, add attractions and review your property details — all in one place.', cta: 'Manage my trip', push: '{{days_until_check_in}} days to {{next_trip_city}} — get ready ✈️', sms: 'Your {{next_trip_city}} trip starts {{next_check_in_date}}. Manage booking: {{short_link}}' },
-    review: { subject: 'How was {{property_name}}?', pre: 'Your review helps millions of travelers.', head: 'Tell us about your stay', body: 'Rate {{property_name}} in under a minute and earn {{context.points_awarded | default: 50}} loyalty points.', cta: 'Write a review', push: 'How was your stay at {{property_name}}? ⭐', sms: 'Thanks for staying with us! Rate {{property_name}}: {{short_link}}' },
+    pretrip: { subject: 'Your trip to {{next_trip_city | default: "your destination"}} is coming up', pre: 'Everything you need before check-in.', head: 'Your trip to {{next_trip_city | default: "your destination"}} is {{days_until_check_in | default: "a few"}} days away', body: '{% if next_check_in_date %}Check-in is on {{next_check_in_date | date: "%a %d %b"}}. {% endif %}Book an airport taxi, add attractions and review your property details — all in one place.', cta: 'Manage my trip', push: '{{days_until_check_in | default: "A few"}} days to {{next_trip_city | default: "your trip"}} — get ready ✈️', sms: 'Your trip to {{next_trip_city | default: "your destination"}} is coming up. Manage your booking: {{short_link}}' },
+    review: { subject: 'How was {{property_name | default: "your stay"}}?', pre: 'Your review helps millions of travelers.', head: 'Tell us about your stay', body: 'Rate {{property_name | default: "your stay"}} in under a minute and earn {{context.points_awarded | default: 50}} loyalty points.', cta: 'Write a review', push: 'How was your stay at {{property_name | default: "the property"}}? ⭐', sms: 'Thanks for staying with us! Rate {{property_name | default: "your stay"}}: {{short_link}}' },
     winback: { subject: 'We miss you, {{first_name}} — here’s 15% off', pre: 'Your next getaway is on us (partly).', head: 'It’s been a while', body: 'Here are stays we think you’ll love, based on your past trips. Use code {{context.voucher_code}} for 15% off your next booking.', cta: 'Find my next stay', push: '15% off your next getaway, {{first_name}}', sms: '{{first_name}}, 15% off your next stay with code {{context.voucher_code}} {{short_link}} STOP to opt out' },
     welcome: { subject: 'Welcome aboard, {{first_name}} 👋', pre: 'Here’s how to get the most from your account.', head: 'Welcome to smarter travel', body: 'Save properties to wishlists, get price-drop alerts and unlock member deals from your first booking.', cta: 'Start exploring', push: 'Welcome! Turn on price alerts for your saved stays', sms: 'Welcome! Your account is ready. {{short_link}}' },
     generic: { subject: 'Hand-picked stays for you, {{first_name}}', pre: 'Deals in places you love.', head: 'Your next trip starts here', body: 'Based on your recent searches for {{last_search_destination}}, we found stays with great reviews and flexible cancellation.', cta: 'Explore stays', push: 'New deals in {{last_search_destination}}', sms: 'New deals in {{last_search_destination}}: {{short_link}} STOP to opt out' },
@@ -86,7 +87,7 @@ export function defaultContent(kind: string, ctx = 'generic') {
         { id: uid('b'), type: 'footer', text: 'You received this email because you opted in to travel deals. Unsubscribe · Preferences' },
       ],
     };
-    case 'push': return { title: p.push, body: p.pre, deepLink: 'app://trip/{{booking_id}}', image: true, buttons: ['View', 'Later'] };
+    case 'push': return { title: p.push, body: p.pre, deepLink: 'app://trip/{{booking_id | default: "upcoming"}}', image: true, buttons: ['View', 'Later'] };
     case 'sms': return { body: p.sms, senderId: 'TRAVEL', shortenLinks: true };
     case 'chat_apps': return { app: 'LINE', template: 'deal_alert_v1', header: 'image', body: p.body, buttons: [p.cta] };
     case 'whatsapp': return { template: ctx === 'pretrip' ? 'trip_reminder_v3' : ctx === 'abandon' ? 'cart_reminder_v2' : 'deal_alert_v1', header: 'image', body: p.body, buttons: [p.cta, 'Talk to support'] };
@@ -118,12 +119,6 @@ const one: Output[] = [{ id: 'next', label: 'Next', tone: 'neutral' }];
 const withFallback = (c: any): Output[] => (c.fallback ? [{ id: 'next', label: 'Sent', tone: 'yes' }, { id: 'fallback', label: 'Unreachable', tone: 'no' }] : one);
 const durText = (n: number, u: string) => `${n} ${n === 1 ? u.replace(/s$/, '') : u}`;
 
-const KNOWN_TOKENS = new Set(['first_name', 'last_name', 'loyalty_tier', 'loyalty_points', 'home_city', 'currency', 'next_trip_city', 'next_check_in_date', 'next_check_out_date', 'booking_id', 'property_name', 'last_search_destination', 'last_viewed_property', 'wishlist_count', 'short_link', 'days_until_check_in', 'destination', 'user_id', 'journey_name', 'email', 'phone', 'country', 'language']);
-export function unknownTokens(text: string): string[] {
-  const out: string[] = [];
-  String(text || '').replace(/\{\{\s*([\w.]+)/g, (_m, k: string) => { if (!KNOWN_TOKENS.has(k) && !/^(event|context|api|hotel|item)\./.test(k) && !out.includes(k)) out.push(k); return ''; });
-  return out;
-}
 const channelValidate = (kind: string) => (c: any): Issue[] => {
   const all: Issue[] = [];
   const locs: string[] = c.locales?.length ? c.locales : ['en'];
@@ -142,9 +137,13 @@ const channelValidate = (kind: string) => (c: any): Issue[] => {
 };
 const channelValidateOne = (kind: string, c: any, content: any): Issue[] => {
   const out: Issue[] = [];
-  const texts = [content.subject, content.preheader, content.title, content.body, content.headline, content.cta, ...(content.blocks || []).map((b: any) => b.text)].join(' ');
-  const unk = unknownTokens(texts);
-  if (unk.length) out.push({ level: 'warning', msg: `Unknown personalisation token${unk.length > 1 ? 's' : ''}: ${unk.map(u => '{{' + u + '}}').join(', ')}` });
+  // personalisation is parsed by the real Liquid engine: a syntax error or a field outside the tracking plan would fail at send time
+  for (const { where, text } of messageTexts(content)) {
+    const r = analyse(text);
+    if (r.syntaxError) { out.push({ level: 'error', msg: `Personalisation error in the ${where}: ${r.syntaxError}` }); continue; }
+    const unknown = r.fields.filter(f => fieldKind(f) === 'unknown');
+    if (unknown.length) out.push({ level: 'error', msg: `Unknown field${unknown.length > 1 ? 's' : ''} in the ${where}: ${unknown.map(u => '{{' + u + '}}').join(', ')} — not in the tracking plan` });
+  }
   if (kind === 'email') (content.blocks || []).filter((b: any) => b.type === 'button' && b.url && !/^https:\/\//.test(b.url)).forEach(() => out.push({ level: 'warning', msg: 'A button link is not an https:// URL' }));
   if (kind === 'email') {
     if (!content.subject?.trim()) out.push({ level: 'error', msg: 'Email subject is empty' });
@@ -447,6 +446,8 @@ export const NODE_DEFS: NodeDef[] = [
 ];
 
 export const NOTE_ICON = StickyNote;
+/** Steps that act outside the journey: a message, or an action another system sees. These must happen at most once. */
+export const hasSideEffect = (kind: string) => !!defOf(kind)?.isChannel || ['ads', 'webhook', 'voucher', 'loyalty', 'wallet', 'agent_task', 'update_profile', 'add_to_segment'].includes(kind);
 export const defOf = (kind: string) => NODE_DEFS.find(d => d.kind === kind);
 export const ICONS_EXTRA = { Gauge };
 

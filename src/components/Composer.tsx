@@ -1,26 +1,24 @@
 import { useMemo, useRef, useState } from 'react';
-import { X, Plus, Trash2, ArrowUp, ArrowDown, Smartphone, Monitor, Sparkles, Send, Languages, Eye, Type, Image, MousePointerClick, Hotel, Minus, Luggage, Heading1, Wand2 } from 'lucide-react';
+import { X, Plus, Trash2, ArrowUp, ArrowDown, Smartphone, Monitor, Sparkles, Send, Languages, Eye, Type, Image, MousePointerClick, Hotel, Minus, Luggage, Heading1, Wand2, AlertTriangle } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { defOf, defaultContent, uid } from '../lib/catalog';
 import { TOKENS, TEST_PROFILES, LOCALES } from '../lib/data';
+import { renderStrict, renderContext, messageTexts } from '../lib/liquid';
+import { providedBefore } from '../lib/engine';
 import { Field, Select, Seg, useDialog } from './ui';
 
-const SAMPLE_CTX: Record<string, any> = { 'event.property_name': 'Casa Azul Boutique Hotel', 'event.city': 'Lisbon', 'event.total_price': '€612', 'event.new_price': '€129', 'event.drop_pct': '18', 'event.step': 'Payment', 'context.voucher_code': 'WINBACK15-4821', 'context.points_awarded': '50', 'context.weather': 'Sunny, 19°C', short_link: 'trv.li/x8Kp2', days_until_check_in: '7', destination: 'Lisbon' };
 const TRANSLATIONS: Record<string, [RegExp, string][]> = {
   de: [[/Your dates are still available — for now\./g, 'Ihre Daten sind noch verfügbar – noch.'], [/Rooms at/g, 'Zimmer im'], [/are selling fast for your dates\. Pick up right where you left off — your details are saved\./g, 'sind für Ihre Daten gefragt. Machen Sie dort weiter, wo Sie aufgehört haben – Ihre Angaben sind gespeichert.'], [/Recommended for you/g, 'Für Sie empfohlen'], [/You received this email because you opted in to travel deals\. Unsubscribe · Preferences/g, 'Sie erhalten diese E-Mail, weil Sie Reiseangebote abonniert haben. Abmelden · Einstellungen'], [/Your room is waiting/g, 'Ihr Zimmer wartet'], [/Complete my booking/g, 'Buchung abschließen'], [/Still thinking about/g, 'Denken Sie noch an'], [/Hand-picked stays for you/g, 'Ausgewählte Unterkünfte für Sie'], [/Explore stays/g, 'Unterkünfte entdecken']],
   fr: [[/Your dates are still available — for now\./g, 'Vos dates sont encore disponibles, pour l’instant.'], [/Rooms at/g, 'Les chambres du'], [/are selling fast for your dates\. Pick up right where you left off — your details are saved\./g, 'partent vite pour vos dates. Reprenez là où vous vous êtes arrêté : vos informations sont enregistrées.'], [/Recommended for you/g, 'Recommandé pour vous'], [/You received this email because you opted in to travel deals\. Unsubscribe · Preferences/g, 'Vous recevez cet e-mail car vous êtes abonné à nos offres. Se désabonner · Préférences'], [/Your room is waiting/g, 'Votre chambre vous attend'], [/Complete my booking/g, 'Finaliser ma réservation'], [/Still thinking about/g, 'Vous pensez encore à'], [/Hand-picked stays for you/g, 'Des séjours choisis pour vous'], [/Explore stays/g, 'Découvrir']],
   es: [[/Your room is waiting/g, 'Tu habitación te espera'], [/Complete my booking/g, 'Completar mi reserva'], [/Still thinking about/g, '¿Sigues pensando en'], [/Explore stays/g, 'Explorar alojamientos']],
 };
 
-export function render(text: string, profileId: string, locale = 'en') {
+export interface RenderOpts { triggerEvent?: string; provided?: string[]; journeyName?: string }
+/** Render personalisation for a test traveler with the real Liquid engine. Falls back to the raw text when it cannot render. */
+export function render(text: string, profileId: string, opts: RenderOpts = {}) {
   const p = TEST_PROFILES.find(x => x.id === profileId)!;
-  return String(text || '').replace(/\{\{\s*([\w.]+)\s*(?:\|\s*([^}]*))?\}\}/g, (_, key: string, filt?: string) => {
-    let v = p.attrs[key] ?? SAMPLE_CTX[key];
-    if ((v == null || v === '') && filt) { const m = filt.match(/default:\s*"([^"]*)"/); if (m) v = m[1]; }
-    if (filt?.includes('date') && v) v = new Date(v + 'T12:00:00').toLocaleDateString(locale === 'en' ? 'en-GB' : locale, { weekday: 'short', day: 'numeric', month: 'short' });
-    if (filt?.includes('money') && v && !String(v).startsWith('€')) v = '€' + v;
-    return v == null || v === '' ? '' : String(v);
-  });
+  const r = renderStrict(text, renderContext(p, opts));
+  return r.ok ? r.text : text;
 }
 
 const BLOCKS = [
@@ -65,7 +63,12 @@ export function Composer() {
   const loc = locs.includes(locale) ? locale : locs[0];
   const content = c.content?.[loc] || defaultContent(kind);
   const set = (patch: Record<string, any>, key = 'content') => st.updateConfig(node.id, { content: { ...c.content, [loc]: { ...content, ...patch } } }, key + ':' + Object.keys(patch).join());
-  const R = (t: string) => (raw ? t : render(t, profile, loc));
+  const entryEv = j.nodes.find(n => n.data.kind === 'trigger_event' && n.data.config.event)?.data.config.event;
+  const rOpts: RenderOpts = { triggerEvent: entryEv, provided: providedBefore(node.id, j), journeyName: j.name };
+  const R = (t: string) => (raw ? t : render(t, profile, rOpts));
+  // strict rendering: list what would stop this message being sent to the traveler being previewed
+  const rc = renderContext(TEST_PROFILES.find(x => x.id === profile)!, rOpts);
+  const renderErrors = [...new Set(messageTexts(content).map(x => ({ x, r: renderStrict(x.text, rc) })).filter(y => !y.r.ok).map(y => `${(y.r as any).error} in the ${y.x.where}`))];
   const track = (field: string) => (e: React.SyntheticEvent<HTMLInputElement | HTMLTextAreaElement>) => { const el = e.currentTarget; lastSel.current = { field, start: el.selectionStart ?? el.value.length, end: el.selectionEnd ?? el.value.length }; setFocusField(field); };
   const insertToken = (t: string) => {
     const tok = `{{${t}}}`;
@@ -180,6 +183,7 @@ export function Composer() {
               <Seg value={raw ? 'raw' : 'p'} onChange={v => setRaw(v === 'raw')} options={[{ v: 'p', l: 'Personalised', icon: <Eye size={14} /> }, { v: 'raw', l: 'Liquid' }]} label="Preview mode" />
             </div>
             <div style={{ marginTop: 44 }}>
+              {!raw && renderErrors.length > 0 && <div className="callout err" role="alert" style={{ marginBottom: 12, maxWidth: 600 }}><AlertTriangle size={16} /><span><b>{TEST_PROFILES.find(x => x.id === profile)!.name} would not receive this message.</b> {renderErrors.slice(0, 3).join('; ')}. Add a default, for example <span className="mono">{'{{ field | default: "…" }}'}</span>, or fix the field.</span></div>}
               {kind === 'email' && (
                 <div className={'email-prev' + (device === 'mobile' ? ' mobile' : '')}>
                   <div className="email-meta"><span style={{ color: '#64748b' }}>{content.fromName} &lt;{content.fromEmail}&gt;</span><b>{R(content.subject)}</b><span style={{ color: '#64748b' }}>{R(content.preheader)}</span></div>
@@ -191,7 +195,7 @@ export function Composer() {
                       {b.type === 'image' && <div className="em-img" />}
                       {b.type === 'divider' && <div className="em-div" />}
                       {b.type === 'hotels' && <><div className="em-text" style={{ fontWeight: 700, color: '#0f172a' }}>{R(b.text)}</div><div className="em-hotels">{HOTELS.slice(0, b.count || 3).map(h => <div className="em-hotel" key={h[0]}><div className="im" style={{ background: h[3] }} /><div><b>{h[0]}</b>{h[1]} · from {h[2]}</div></div>)}</div></>}
-                      {b.type === 'booking' && <div className="em-book"><b>{R('{{property_name | default: "Casa Azul Boutique Hotel"}}')}</b><span>Check-in {R('{{next_check_in_date | date}}')} · 4 nights · 2 adults</span><span style={{ color: '#64748b' }}>Booking {R('{{booking_id | default: "BK-48213077"}}')}</span></div>}
+                      {b.type === 'booking' && <div className="em-book"><b>{R('{{property_name | default: "Casa Azul Boutique Hotel"}}')}</b><span>Check-in {R('{{next_check_in_date | default: "2027-01-21" | date: "%a %d %b"}}')} · 4 nights · 2 adults</span><span style={{ color: '#64748b' }}>Booking {R('{{booking_id | default: "BK-48213077"}}')}</span></div>}
                       {b.type === 'footer' && <div className="em-foot">{R(b.text)}</div>}
                     </div>
                   ))}
@@ -200,13 +204,13 @@ export function Composer() {
               {kind === 'push' && <div className="phone"><div className="scr lock"><div className="notch" /><div className="time">9:41</div><div className="date">Wednesday 17 December</div>
                 <div className="notif"><div className="ap"><Send size={16} /></div><div><div className="row"><b>Journey Studio Travel</b><span className="spacer" /><span style={{ fontSize: 11, opacity: .6 }}>now</span></div><b style={{ display: 'block' }}>{R(content.title)}</b><span>{R(content.body)}</span></div>{content.image && <div className="img" />}{content.buttons?.length > 0 && <div className="acts">{content.buttons.map((b: string) => <span key={b}>{b}</span>)}</div>}</div></div></div>}
               {kind === 'sms' && <div className="phone"><div className="scr sms-scr"><div className="notch" /><div style={{ textAlign: 'center', fontSize: 12, color: '#64748b' }}>{content.senderId} · Text message</div><div className="bubble">{R(content.body)}</div></div></div>}
-              {(kind === 'whatsapp' || kind === 'chat_apps') && <div className="phone"><div className="scr wa-scr" style={kind === 'chat_apps' ? { background: content.app === 'LINE' ? '#8cabd9' : content.app === 'KakaoTalk' ? '#b2c7d9' : '#eef1f6' } : undefined}>{kind === 'chat_apps' && <div style={{ textAlign: 'center', fontSize: 12, color: '#334155', fontWeight: 600 }}>{content.app}</div>}<div className="notch" /><div className="wa-bubble">{content.header === 'image' && <div className="wimg" />}<div className="wb">{R(content.body)}</div></div>{(content.buttons || []).map((b: string) => <div className="wa-btn" key={b}>{b}</div>)}</div></div>}
+              {(kind === 'whatsapp' || kind === 'chat_apps') && <div className="phone"><div className="scr wa-scr" style={kind === 'chat_apps' ? { background: content.app === 'LINE' ? '#8cabd9' : content.app === 'KakaoTalk' ? '#b2c7d9' : '#eef1f6' } : undefined}>{kind === 'chat_apps' && <div style={{ textAlign: 'center', fontSize: 12, color: '#0f172a', fontWeight: 600 }}>{content.app}</div>}<div className="notch" /><div className="wa-bubble">{content.header === 'image' && <div className="wimg" />}<div className="wb">{R(content.body)}</div></div>{(content.buttons || []).map((b: string) => <div className="wa-btn" key={b}>{b}</div>)}</div></div>}
               {(kind === 'in_app' || kind === 'content_card') && <div className="phone"><div className="scr inapp-scr"><div className="notch" />
                 {kind === 'in_app' && content.layout !== 'banner' ? <div className="inapp-modal" style={content.layout === 'full' ? { top: 0, bottom: 0, left: 0, right: 0, transform: 'none', borderRadius: 0 } : undefined}><div className="im" style={content.layout === 'full' ? { height: 300 } : undefined} /><div className="c"><b>{R(content.title)}</b><span>{R(content.body)}</span><div className="cta">{R(content.cta)}</div></div></div>
                   : kind === 'in_app' ? <div className="inapp-banner"><b>{R(content.title)}</b><span style={{ opacity: .8 }}>{R(content.body)}</span></div>
                     : <div style={{ display: 'grid', gap: 10 }}><b style={{ fontSize: 18 }}>Inbox</b><div style={{ background: '#fff', borderRadius: 14, overflow: 'hidden', boxShadow: '0 2px 8px rgba(0,0,0,.08)' }}><div style={{ height: 110, background: 'linear-gradient(135deg,#f6d365,#fda085)' }} /><div style={{ padding: 12, display: 'grid', gap: 4, fontSize: 13 }}><b>{R(content.title)}</b><span style={{ color: '#64748b' }}>{R(content.body)}</span><b style={{ color: '#2f5bff' }}>{R(content.cta)} →</b></div></div><div style={{ height: 80, background: '#fff', borderRadius: 14, opacity: .6 }} /></div>}
               </div></div>}
-              {kind === 'web_push' && <div className="site-prev"><div className="site-bar"><i /><i /><i /><span>www.example-ota.com</span></div><div style={{ padding: 20, background: '#f1f5f9', minHeight: 240, position: 'relative' }}><div style={{ position: 'absolute', right: 16, top: 16, width: 330, background: '#fff', borderRadius: 10, boxShadow: '0 8px 24px rgba(0,0,0,.15)', padding: 12, display: 'grid', gridTemplateColumns: '40px 1fr', gap: 10, fontSize: 13 }}><div className="notif ap" style={{ width: 40, height: 40, borderRadius: 8, background: 'linear-gradient(135deg,#2f5bff,#00a3ff)' }} /><div><b>{R(content.title)}</b><div style={{ color: '#64748b' }}>{R(content.body)}</div><div style={{ fontSize: 11, color: '#94a3b8' }}>example-ota.com</div></div></div></div></div>}
+              {kind === 'web_push' && <div className="site-prev"><div className="site-bar"><i /><i /><i /><span>www.example-ota.com</span></div><div style={{ padding: 20, background: '#f1f5f9', minHeight: 240, position: 'relative' }}><div style={{ position: 'absolute', right: 16, top: 16, width: 330, background: '#fff', borderRadius: 10, boxShadow: '0 8px 24px rgba(0,0,0,.15)', padding: 12, display: 'grid', gridTemplateColumns: '40px 1fr', gap: 10, fontSize: 13 }}><div className="notif ap" style={{ width: 40, height: 40, borderRadius: 8, background: 'linear-gradient(135deg,#2f5bff,#00a3ff)' }} /><div><b>{R(content.title)}</b><div style={{ color: '#64748b' }}>{R(content.body)}</div><div style={{ fontSize: 11, color: '#64748b' }}>example-ota.com</div></div></div></div></div>}
               {kind === 'onsite' && <div className="site-prev"><div className="site-bar"><i /><i /><i /><span>www.example-ota.com · {content.placement}</span></div><div className="site-hero"><b>{R(content.headline)}</b><span>{R(content.body)}</span><span className="cta">{R(content.cta)}</span></div><div className="site-body"><div /><div /><div /></div></div>}
             </div>
           </div>
@@ -228,7 +232,7 @@ export function Composer() {
                 const target = kind === 'email' ? 'subject' : kind === 'onsite' ? 'headline' : kind === 'sms' || kind === 'whatsapp' || kind === 'chat_apps' ? 'body' : 'title';
                 let v = o; if (kind === 'sms' && c.messageType === 'marketing') v = `${o} {{short_link}} Reply STOP to opt out`;
                 set({ [target]: v }); st.toast('Applied AI suggestion');
-              }}><span className="ot"><b style={{ fontWeight: 500 }}>{render(o, profile)}</b><span>Use this</span></span></button>)}
+              }}><span className="ot"><b style={{ fontWeight: 500 }}>{render(o, profile, rOpts)}</b><span>Use this</span></span></button>)}
             </div>
             <div className="sect">
               <div className="sect-h">Send a test</div>

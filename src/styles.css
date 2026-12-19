@@ -29,6 +29,8 @@ button { cursor: pointer; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 h1, h2, h3, h4 { margin: 0; letter-spacing: -0.01em; }
 p { margin: 0; }
+/* Checkboxes keep their size when a long label wraps, and keep 24px of room around them so they are easy to hit. */
+input[type=checkbox], input[type=radio] { width: 16px; height: 16px; margin: 4px; flex: none; }
 kbd { font: 11px var(--mono); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--border-2); border-bottom-width: 2px; background: var(--surface); color: var(--muted); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 10px; border: 2px solid transparent; background-clip: content-box; }
@@ -476,7 +478,7 @@ button.issue:hover { border-color: var(--border-2); background: var(--hover); }
 .wa-bubble { background: #fff; border-radius: 10px; padding: 6px; max-width: 90%; box-shadow: 0 1px 1px rgba(0, 0, 0, .1); font-size: 13px; color: #111; }
 .wa-bubble .wimg { height: 120px; border-radius: 7px; background: linear-gradient(135deg, #43cea2, #185a9d); margin-bottom: 6px; }
 .wa-bubble .wb { padding: 2px 4px 4px; white-space: pre-wrap; }
-.wa-btn { background: #fff; color: #0a84ff; text-align: center; padding: 8px; border-radius: 10px; font-size: 13px; font-weight: 600; box-shadow: 0 1px 1px rgba(0, 0, 0, .1); max-width: 90%; }
+.wa-btn { background: #fff; color: #0b63c4; text-align: center; padding: 8px; border-radius: 10px; font-size: 13px; font-weight: 600; box-shadow: 0 1px 1px rgba(0, 0, 0, .1); max-width: 90%; }
 .email-prev { width: min(600px, 100%); background: #fff; color: #0f172a; border-radius: 12px; box-shadow: var(--shadow-lg); overflow: hidden; }
 .email-prev.mobile { width: 360px; }
 .email-meta { padding: 12px 16px; border-bottom: 1px solid #e5e7eb; font-size: 12.5px; display: grid; gap: 2px; background: #fafbfc; }
@@ -492,7 +494,7 @@ button.issue:hover { border-color: var(--border-2); background: var(--hover); }
 .em-hotel div { padding: 6px 8px; }
 .em-hotel b { display: block; font-size: 12.5px; }
 .em-book { margin: 12px 28px; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; font-size: 13px; display: grid; gap: 4px; }
-.em-foot { padding: 18px 28px 24px; font-size: 11.5px; color: #94a3b8; border-top: 1px solid #f1f5f9; margin-top: 12px; }
+.em-foot { padding: 18px 28px 24px; font-size: 11.5px; color: #64748b; border-top: 1px solid #f1f5f9; margin-top: 12px; }
 .em-img { margin: 10px 28px; height: 150px; border-radius: 10px; background: linear-gradient(135deg, #f6d365, #fda085 40%, #2f80ed); }
 .em-div { margin: 14px 28px; height: 1px; background: #e5e7eb; }
 .inapp-scr { background: #f1f5f9; padding: 60px 14px 14px; position: relative; height: 100%; }
@@ -551,3 +553,14 @@ button.issue:hover { border-color: var(--border-2); background: var(--hover); }
   .tbl .hide-md { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* entry-type picker on an empty canvas */
+.entry-picker { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; width: min(640px, calc(100% - 32px)); background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-lg); padding: 22px; display: grid; gap: 10px; }
+.entry-picker h2 { font-size: 18px; }
+.entry-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.entry-grid button { display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); }
+.entry-grid button:hover { border-color: var(--primary); background: var(--primary-soft); }
+.entry-grid button .pi { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+.entry-grid button b { display: block; font-size: 14px; font-weight: 650; }
+.entry-grid button span span { font-size: 12.5px; color: var(--muted); line-height: 1.4; display: block; }
+@media (max-width: 640px) { .entry-grid { grid-template-columns: 1fr; } }

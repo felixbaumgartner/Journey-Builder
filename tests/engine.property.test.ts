@@ -30,6 +30,7 @@ describe('analytics (computeStats)', () => {
       // what flows along a connection is what the next step receives
       const inflow = new Map<string, number>();
       for (const e of j.edges) inflow.set(e.target, (inflow.get(e.target) || 0) + (s.edgeFlow[e.id] ?? 0));
+      for (const n of j.nodes) if (n.data.kind === 'jump' && n.data.config.target) inflow.set(n.data.config.target, (inflow.get(n.data.config.target) || 0) + (s.edgeFlow['jump_' + n.id] ?? 0));
       for (const n of j.nodes) if (!defOf(n.data.kind)!.isEntry) expect(s.byNode[n.id].entered).toBe(inflow.get(n.id) || 0);
       expect(s.totals.conversions).toBeLessThanOrEqual(Math.max(s.totals.sent, s.totals.entered));
     }), RUNS);

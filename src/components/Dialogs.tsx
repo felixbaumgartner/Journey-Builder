@@ -5,6 +5,7 @@ import { NODE_DEFS, defOf, catColor, sanitizeJourneyGraph, uid } from '../lib/ca
 import { SEGMENTS, EVENTS, TIMEZONES, LOCALES, TEAM, fmt, eventLabel } from '../lib/data';
 import { TEMPLATES, G, journeyFromTemplate, defaultSettings } from '../lib/templates';
 import type { Journey } from '../lib/types';
+import { migrationImpact, type RemovedStepPolicy } from '../lib/engine';
 import type { Issue } from '../lib/types';
 import { Modal, Field, Select, Seg, ToggleRow, MultiPick, Avatar, StatusPill, useDialog } from './ui';
 import { eventGroups } from './RuleBuilder';
@@ -125,7 +126,11 @@ export function PublishDialog({ issues }: { issues: Issue[] }) {
   const pastSchedule = when === 'later' && !!at && at < nowLocal;
   const [changesNote, setChangesNote] = useState('');
   const [note, setNote] = useState('');
-  const [inflight, setInflight] = useState('move');
+  const [inflight, setInflight] = useState<'move' | 'keep'>('move');
+  const [removedPolicy, setRemovedPolicy] = useState<RemovedStepPolicy>('exit');
+  const liveSnap = j.versions.find(v => v.number === j.liveVersion)?.snapshot;
+  const impact = useMemo(() => (liveSnap ? migrationImpact({ ...j, nodes: liveSnap.nodes, edges: liveSnap.edges, settings: liveSnap.settings }, { nodes: j.nodes, edges: j.edges }, { mode: inflight, removed: removedPolicy }) : null), [liveSnap, j.nodes, j.edges, inflight, removedPolicy]);
+  const removedCount = liveSnap ? liveSnap.nodes.filter(n => n.type === 'journey' && !j.nodes.some(x => x.id === n.id && x.data.kind === n.data.kind)).length : 0;
   const errs = issues.filter(i => i.level === 'error'); const warns = issues.filter(i => i.level === 'warning');
   const needsApproval = j.settings.approvals.required && j.approval?.state !== 'approved';
   const pending = j.approval?.state === 'pending';
@@ -152,7 +157,7 @@ export function PublishDialog({ issues }: { issues: Issue[] }) {
           </>
           : <button className="btn primary" disabled={!!errs.length} onClick={() => { st.patchJourney({ approval: { requestedBy: 'You', at: Date.now(), state: 'pending' }, status: ['draft', 'stopped'].includes(j.status) ? 'in_review' : j.status }); st.log('Requested approval'); st.toast(`Approval requested from ${approverName}`); }}>{j.approval?.state === 'changes' ? 'Request approval again' : 'Request approval'}</button>
       ) : (
-        <button className="btn primary" disabled={!!errs.length || (when === 'later' && (!at || pastSchedule))} onClick={() => { st.publish({ note, start: when === 'later' ? at : undefined }); close(); }}><Rocket size={15} />{when === 'later' ? 'Schedule' : isUpdate ? 'Publish changes' : 'Publish now'}</button>
+        <button className="btn primary" disabled={!!errs.length || (when === 'later' && (!at || pastSchedule))} onClick={() => { st.publish({ note, start: when === 'later' ? at : undefined }); if (isUpdate && impact) st.log(inflight === 'keep' ? `In-flight travelers (${fmt(impact.inFlight)}) finish on the previous version` : `In-flight travelers: ${fmt(impact.unchanged + impact.reconfigured + impact.rewired)} continue, ${fmt(impact.moved_to_next)} moved on, ${fmt(impact.exited)} exited, ${fmt(impact.held)} held`); close(); }}><Rocket size={15} />{when === 'later' ? 'Schedule' : isUpdate ? 'Publish changes' : 'Publish now'}</button>
       )}
     </>}>
       <div className="stack">
@@ -165,11 +170,24 @@ export function PublishDialog({ issues }: { issues: Issue[] }) {
         {pending && <Field label={`Note from ${approverName.split(' ')[0]} if requesting changes (simulation)`} htmlFor="chg-note"><input id="chg-note" className="input" placeholder="e.g. Please add a German translation" value={changesNote} onChange={e => setChangesNote(e.target.value)} /></Field>}
         {isUpdate && <Field label="Travelers already in the journey">
           <div className="optlist">
-            {[['move', 'Move to the new version', 'They continue from the same step in the updated flow (steps you removed: they exit)'], ['keep', 'Finish on the current version', 'Only new entrants see your changes']].map(([v, t, d]) => (
+            {([['move', 'Move to the new version', 'They continue from the same step, with its new settings and connections. Time already waited counts.'], ['keep', 'Finish on the current version', 'Only new entrants see your changes']] as const).map(([v, t, d]) => (
               <button key={v} className="opt" aria-pressed={inflight === v} onClick={() => setInflight(v)}><span className="ot"><b>{t}</b><span>{d}</span></span></button>
             ))}
           </div>
         </Field>}
+        {isUpdate && inflight === 'move' && removedCount > 0 && <Field label={`Travelers in the ${removedCount} step${removedCount > 1 ? 's' : ''} you removed`}>
+          <Seg full value={removedPolicy} onChange={v => setRemovedPolicy(v as RemovedStepPolicy)} options={[{ v: 'exit', l: 'Exit the journey' }, { v: 'nearest', l: 'Move to next step' }, { v: 'hold', l: 'Hold for review' }]} />
+        </Field>}
+        {isUpdate && impact && <div className={'callout ' + (impact.exited || impact.held ? 'warn' : 'info')} role="status"><Info size={16} /><span>
+          <b>{fmt(impact.inFlight)} travelers are in the journey now.</b>{' '}
+          {inflight === 'keep' ? 'All of them finish on the current version.' : <>
+            {fmt(impact.unchanged + impact.reconfigured + impact.rewired)} continue from their step
+            {impact.reconfigured + impact.rewired > 0 && <> ({fmt(impact.reconfigured + impact.rewired)} of them in steps you changed)</>}
+            {impact.moved_to_next > 0 && <>, {fmt(impact.moved_to_next)} move to the next surviving step</>}
+            {impact.exited > 0 && <>, {fmt(impact.exited)} exit</>}
+            {impact.held > 0 && <>, {fmt(impact.held)} are held for review</>}.
+          </>}
+        </span></div>}
         <Field label="Version note" htmlFor="pub-note"><input id="pub-note" className="input" placeholder="What changed?" value={note} onChange={e => setNote(e.target.value)} /></Field>
       </div>
     </Modal>

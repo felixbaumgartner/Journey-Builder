@@ -27,13 +27,20 @@ jobs:
       - run: npm ci
       - name: Typecheck
         run: npm run typecheck
-      - name: Property-based tests (engine, import repair, auto-arrange, templates)
+      - name: Property-based tests (execution contract, analytics, editor store, Liquid, templates, import repair, auto-arrange)
         run: npm test
       - run: npm run build
-      - name: Accessibility audit (axe-core, 10 app states, light and dark)
-        run: |
-          npx playwright install --with-deps chromium
-          npm run test:a11y
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+      - name: Accessibility audit (axe-core, every app state, step panel and channel editor, light and dark)
+        run: npm run test:a11y
+      - name: Browser regression (21 checks against the built app)
+        run: npm run test:e2e
+      - name: Marketer tasks (six scripted tasks; fails if one takes more actions than recorded)
+        run: npm run test:tasks
+      - name: Speed probe at 50, 200 and 500 steps (reported only; shared runners are too uneven to hold a 60 ms budget)
+        continue-on-error: true
+        run: npm run test:perf
       - name: Add the feature guide at /features/
         run: |
           mkdir -p dist/features

@@ -136,7 +136,7 @@ export function SimulatorPanel() {
               return (
                 <div key={i} role="listitem" className={`tl ${s.tone} ${i > st.simIndex ? 'future' : ''} ${i === st.simIndex ? 'cur' : ''}`} onClick={() => stepTo(i)} tabIndex={0} onKeyDown={e => e.key === 'Enter' && stepTo(i)}>
                   <span className="dotc"><I size={14} /></span>
-                  <div className="tlc"><div className="when">{fmtHours(s.t)}</div><b>{s.label}</b><span>{s.detail}{s.outcome ? ` → ${s.outcome}` : ''}</span></div>
+                  <div className="tlc" title={s.key ? `Once-only key: ${s.key}` : undefined}><div className="when">{fmtHours(s.t)}{s.key && <span className="faint"> · sends once</span>}</div><b>{s.label}</b><span>{s.detail}{s.outcome ? ` → ${s.outcome}` : ''}</span></div>
                 </div>
               );
             })}
@@ -185,7 +185,7 @@ export function AnalyticsPanel() {
   const T = s.totals;
   const chans = j.nodes.filter(n => defOf(n.data.kind)?.isChannel);
   const agg = chans.reduce((a, n) => { const x = s.byNode[n.id]; if (!x?.sent) return a; a.sent += x.sent; a.delivered += x.delivered!; a.opened += x.opened!; a.clicked += x.clicked!; a.conv += x.converted!; return a; }, { sent: 0, delivered: 0, opened: 0, clicked: 0, conv: 0 });
-  const splits = j.nodes.filter(n => ['ab_split', 'experiment'].includes(n.data.kind));
+  const forecast = j.status === 'draft' || j.status === 'in_review';
   const byChannel = NODE_DEFS.filter(d => d.isChannel).map(d => { const ns = chans.filter(n => n.data.kind === d.kind); const rev = ns.reduce((a, n) => a + (s.byNode[n.id]?.revenue || 0), 0); return { d, rev, sent: ns.reduce((a, n) => a + (s.byNode[n.id]?.sent || 0), 0) }; }).filter(x => x.sent);
   const maxRev = Math.max(1, ...byChannel.map(x => x.rev));
   const csv = () => {
@@ -198,12 +198,26 @@ export function AnalyticsPanel() {
       <Seg full value={String(st.range)} onChange={v => st.set({ range: Number(v) })} options={[{ v: '7', l: '7 days' }, { v: '30', l: '30 days' }, { v: '90', l: '90 days' }]} label="Date range" />
       {j.status === 'draft' && <div className="callout warn"><AlertTriangle size={16} />This journey has not been published. Figures below are a forecast from similar journeys.</div>}
       <div className="kpis">
-        <div className="kpi"><span>Travelers entered</span><b>{fmt(T.entered)}</b><small className="muted">{fmt(T.active)} active now</small></div>
-        <div className="kpi"><span>Conversions</span><b>{fmt(T.conversions)}</b><small className="muted">{pct(T.convRate, 2)} of entrants</small></div>
-        <div className="kpi"><span>Revenue attributed</span><b>{money(T.revenue)}</b><small className="muted">{j.settings.goal.attribution}</small></div>
-        <div className="kpi"><span>{j.status === 'draft' || j.status === 'in_review' ? 'Projected lift' : 'Lift vs control'}</span><b className="up">+{pct(T.lift, 1)}</b><small className="muted">{T.control ? `Control ${pct(T.controlRate, 2)} · ${pct(T.confidence, 0)} confidence` : 'No control group set'}</small></div>
+        <div className="kpi"><span>Travelers entered</span><b>{fmt(T.entered)}</b><small className="muted">{fmt(T.active)} in the journey now</small></div>
+        <div className="kpi"><span>Bookings</span><b>{fmt(T.conversions)}</b><small className="muted">{pct(T.convRate, 2)} of travelers messaged</small></div>
+        <div className="kpi"><span>Revenue</span><b>{money(T.revenue)}</b><small className="muted">{T.revenue ? pct(1 - T.unattributedRevenue / T.revenue, 0) : '0%'} attributed · {j.settings.goal.attribution.toLowerCase()}</small></div>
+        <div className="kpi"><span>{forecast ? 'Projected lift' : 'Lift vs holdout'}</span>{T.holdout ? <b className={T.diff >= 0 ? 'up' : 'down'}>{T.diff >= 0 ? '+' : ''}{pct(T.lift, 1)}</b> : <b className="muted">—</b>}<small className="muted">{T.holdout ? (T.significant ? 'Interval excludes zero' : 'Not yet conclusive') : 'No holdout set'}</small></div>
       </div>
-      <div className="stack tight"><div className="row"><div className="sect-h">Daily trend</div><span className="spacer" /><span className="tiny muted"><span style={{ color: 'var(--primary)' }}>━</span> Entered <span style={{ color: 'var(--ok)', marginLeft: 6 }}>┅</span> Conversions ×4</span></div><LineChart series={T.series} /></div>
+      <div className="stack tight" id="incrementality"><div className="sect-h">Did this journey cause bookings?</div>
+        {T.holdout ? <>
+          <div className="funnel">
+            <div className="frow"><span className="small">Messaged</span><div className="fbar"><div style={{ width: `${(T.convRate / Math.max(T.convRate, T.controlRate, 1e-9)) * 100}%` }} /></div><b className="small">{pct(T.convRate, 2)}</b></div>
+            <div className="frow"><span className="small">Holdout</span><div className="fbar"><div style={{ width: `${(T.controlRate / Math.max(T.convRate, T.controlRate, 1e-9)) * 100}%`, background: 'var(--muted)' }} /></div><b className="small">{pct(T.controlRate, 2)}</b></div>
+          </div>
+          <div className={'callout ' + (T.significant && T.diff > 0 ? 'ok' : 'warn')}>{T.significant && T.diff > 0 ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}<span>
+            <b>{T.diff >= 0 ? '+' : ''}{(T.diff * 100).toFixed(2)} points</b> in booking rate (95% interval {(T.ci[0] * 100).toFixed(2)} to {(T.ci[1] * 100).toFixed(2)}).
+            {' '}That is about <b>{fmt(T.incremental)}</b> extra bookings ({fmt(T.incrementalCi[0])} to {fmt(T.incrementalCi[1])}).
+            {!T.significant && ' The interval includes zero, so the effect is not established yet.'}
+          </span></div>
+          <div className="tiny muted">Bookings per traveler, {fmt(T.treated)} messaged against {fmt(T.holdout)} held out ({pct(T.control, 0)}). Travelers are counted in the group they were assigned to, whether or not a message reached them.{T.weight > 1 ? ` Counts are scaled ×${T.weight} from ${fmt(T.simulated)} simulated travelers; intervals and checks use the simulated travelers.` : ''}</div>
+        </> : <div className="callout warn"><AlertTriangle size={16} /><span>No holdout is set, so bookings cannot be separated from what would have happened anyway. Set a control group under Settings → Testing.</span></div>}
+      </div>
+      <div className="stack tight"><div className="row"><div className="sect-h">Daily trend</div><span className="spacer" /><span className="tiny muted"><span style={{ color: 'var(--primary)' }}>━</span> Entered <span style={{ color: 'var(--ok-ink)', marginLeft: 6 }}>┅</span> Bookings ×4, by entry day</span></div><LineChart series={T.series} /></div>
       <div className="stack tight"><div className="sect-h">Message funnel (all channels)</div>
         <div className="funnel">{[['Sent', agg.sent], ['Delivered', agg.delivered], ['Opened', agg.opened], ['Clicked', agg.clicked], ['Converted', agg.conv]].map(([k, v]: any) => (
           <div className="frow" key={k}><span className="small">{k}</span><div className="fbar"><div style={{ width: `${(v / Math.max(1, agg.sent)) * 100}%` }} /></div><b className="small">{fmt(v)}</b></div>
@@ -212,18 +226,18 @@ export function AnalyticsPanel() {
       {byChannel.length > 0 && <div className="stack tight"><div className="sect-h">Revenue by channel</div>
         {byChannel.map(({ d, rev }) => <div className="frow" key={d.kind}><span className="small">{d.label}</span><div className="fbar"><div style={{ width: `${(rev / maxRev) * 100}%`, background: 'var(--ok)' }} /></div><b className="small">{money(rev)}</b></div>)}
       </div>}
-      {splits.map(n => {
-        const x = s.byNode[n.id]; const vs = n.data.config.variants; if (!x?.branch) return null;
-        const rates = vs.map((v: any, i: number) => 0.021 + ((i * 37 + j.seed) % 13) / 1000 + (v.control ? -0.008 : 0));
-        const base = rates[vs.findIndex((v: any) => v.control)] ?? rates[0];
-        const best = Math.max(...rates);
+      {s.splits.map(sp => {
+        const n = j.nodes.find(x => x.id === sp.nodeId)!;
+        const base = sp.arms.find(a => a.control) || sp.arms[0];
+        const best = Math.max(...sp.arms.filter(a => !a.control).map(a => a.rate));
         return (
-          <div className="stack tight" key={n.id}><div className="sect-h">Test: {n.data.label}</div>
-            <div className="variant-row h"><span>Path</span><span className="r">Entered</span><span className="r">Conv.</span><span className="r">Lift</span></div>
-            {vs.map((v: any, i: number) => (
-              <div className="variant-row" key={v.id}><span>{v.name}{rates[i] === best && !v.control && <span className="pill st-live" style={{ marginLeft: 6 }}>Leading</span>}</span><span className="r">{fmt(x.branch![v.id] || 0)}</span><span className="r">{pct(rates[i], 2)}</span><span className={'r ' + (rates[i] >= base ? 'up' : 'down')}>{v.control ? '—' : (rates[i] >= base ? '+' : '') + pct(rates[i] / base - 1, 0)}</span></div>
-            ))}
-            <div className="tiny muted">Bayesian probability to be best: {pct(0.86 + (j.seed % 10) / 100, 0)} · {n.data.kind === 'experiment' ? 'auto-winner pending minimum runtime' : 'keep running for significance'}</div>
+          <div className="stack tight" key={sp.nodeId}><div className="sect-h">Test: {n.data.label}</div>
+            {sp.srm && !sp.srm.ok && <div className="callout err"><AlertCircle size={16} /><span><b>Sample ratio mismatch.</b> Travelers did not split as configured (p = {sp.srm.p.toExponential(1)}). Do not read the result below until the cause is found.</span></div>}
+            <div className="variant-row h"><span>Path</span><span className="r">Entered</span><span className="r">Booked</span><span className="r">Vs {base.control ? 'control' : 'first'}</span></div>
+            {sp.arms.map(a => { const d = a.vsBase; return (
+              <div className="variant-row" key={a.id}><span>{a.label}{d && a.rate === best && !a.control && d.significant && d.diff > 0 && <span className="pill st-live" style={{ marginLeft: 6 }}>Ahead</span>}</span><span className="r">{fmt(a.entered)}</span><span className="r">{pct(a.rate, 2)}</span><span className={'r ' + (!d || !d.significant ? 'muted' : d.diff >= 0 ? 'up' : 'down')} title={d ? `95% interval ${(d.ci[0] * 100).toFixed(2)} to ${(d.ci[1] * 100).toFixed(2)} points` : undefined}>{!d ? '—' : `${d.diff >= 0 ? '+' : ''}${(d.diff * 100).toFixed(2)} pts`}</span></div>
+            ); })}
+            <div className="tiny muted">{sp.srm ? (sp.srm.ok ? `Split check passed: travelers divided as configured (p = ${sp.srm.p.toFixed(2)}).` : '') : 'Traffic shifts toward the better path by design, so no fixed split is expected.'} Differences are in booking rate, greyed out while their 95% interval includes zero.</div>
           </div>
         );
       })}

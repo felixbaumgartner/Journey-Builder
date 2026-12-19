@@ -46,6 +46,16 @@ export const ATTRIBUTES: AttrDef[] = [
   { key: 'timezone', label: 'Time zone', type: 'string', group: 'Device', example: 'Europe/London' },
 ];
 
+/** Fields the platform supplies at send time. Part of the tracking plan alongside ATTRIBUTES and EVENTS. */
+export const SYSTEM_FIELDS = [
+  { key: 'user_id', label: 'Traveler ID', always: true },
+  { key: 'short_link', label: 'Tracked short link', always: true },
+  { key: 'journey_name', label: 'Journey name', always: true },
+  { key: 'booking_id', label: 'Booking ID of the upcoming or triggering booking', always: false },
+  { key: 'property_name', label: 'Property of the upcoming or triggering booking', always: false },
+  { key: 'days_until_check_in', label: 'Days until the next check-in', always: false },
+];
+
 export const PREDICTIVE = [
   { key: 'booking_propensity', label: 'Booking propensity (next 14 days)', buckets: ['High', 'Medium', 'Low'] },
   { key: 'churn_risk', label: 'Churn risk (90 days)', buckets: ['High', 'Medium', 'Low'] },
@@ -85,6 +95,18 @@ export const EVENTS: EventDef[] = [
   { key: 'support_ticket_created', label: 'Support ticket created', group: 'Service', volume: 7300, desc: 'Customer contacted support', props: [P('topic', 'Topic', 'enum', ['Payment', 'Cancellation', 'Property issue', 'Other'])] },
 ];
 
+const SAMPLE_PROPS: Record<string, any> = { destination: 'Lisbon', city: 'Lisbon', country: 'Portugal', property_name: 'Casa Azul Boutique Hotel', place: 'Lisbon Airport', step: 'Payment', reason: 'Change of plans', origin: 'London', campaign: 'Winter deals', category: 'Walking tour', topic: 'Payment', booking_id: 'BK-48213077', old_tier: 'Level 1', new_tier: 'Level 2', change_type: 'Dates' };
+/** Example properties of an event, used to preview and test `event.*` personalisation. One value per property in the tracking plan. */
+export function sampleEvent(eventKey: string, p?: { attrs: Record<string, any> }): Record<string, any> {
+  const ev = EVENTS.find(e => e.key === eventKey); const out: Record<string, any> = {};
+  for (const pr of ev?.props || []) {
+    const own = p?.attrs?.[pr.key];
+    out[pr.key] = pr.key === 'property_name' && own ? own : pr.key === 'city' && p?.attrs?.next_trip_city ? p.attrs.next_trip_city
+      : pr.key in SAMPLE_PROPS ? SAMPLE_PROPS[pr.key] : pr.options ? pr.options[0] : pr.type === 'number' ? (/pct/.test(pr.key) ? 18 : /score/.test(pr.key) ? 8.9 : /rating/.test(pr.key) ? 4 : 2) : pr.type === 'currency' ? (/old/.test(pr.key) ? 157 : /new|night/.test(pr.key) ? 129 : 612) : pr.type === 'boolean' ? true : pr.type === 'date' ? '2027-01-21' : 'Sample';
+  }
+  return out;
+}
+
 export const SEGMENTS = [
   { id: 'seg_all', name: 'All reachable travelers', size: 4820000, desc: 'Every profile with at least one reachable channel' },
   { id: 'seg_active', name: 'Active bookers (12 mo)', size: 1310000, desc: 'Booked at least once in the last 12 months' },
@@ -111,10 +133,10 @@ export const TIMEZONES = ["Traveler's local time zone", 'Destination time zone (
 
 export const TOKENS = [
   { group: 'Traveler', items: ['first_name', 'last_name', 'loyalty_tier', 'loyalty_points', 'home_city', 'currency'] },
-  { group: 'Trip', items: ['next_trip_city', 'next_check_in_date', 'next_check_out_date', 'booking_id', 'property_name'] },
+  { group: 'Trip', items: ['next_trip_city', 'next_check_in_date', 'next_check_out_date', 'booking_id', 'property_name', 'days_until_check_in'] },
   { group: 'Intent', items: ['last_search_destination', 'last_viewed_property', 'wishlist_count'] },
   { group: 'Trigger event', items: ['event.property_name', 'event.city', 'event.total_price', 'event.new_price', 'event.drop_pct', 'event.step'] },
-  { group: 'Journey context', items: ['context.recommendations', 'context.voucher_code', 'context.weather', 'context.points_awarded'] },
+  { group: 'Journey context', items: ['context.voucher_code', 'context.weather.summary', 'context.points_awarded'] },
 ];
 
 export const AD_PLATFORMS = ['Google Ads (Customer Match)', 'Meta (Custom Audiences)', 'TikTok Ads', 'Microsoft Ads', 'Snapchat'];
